@@ -180,9 +180,66 @@ input { font-family: inherit; user-select: text; -webkit-user-select: text; }
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
 .stats-grid .stat { display: flex; justify-content: space-between; background: rgba(255,255,255,0.05); padding: 10px 14px; border-radius: 10px; }
 
+/* ───── worlds & online ───── */
+.choices.worlds button { min-width: 92px; display: flex; flex-direction: column; align-items: center; gap: 0; }
+.choices.worlds button small { font-size: 10px; color: var(--muted); }
+.choices button.locked { opacity: .55; }
+.online-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.online-grid .rooms-card { grid-column: 1 / -1; }
+.rooms-card h4 { display: flex; justify-content: space-between; align-items: center; }
+.room { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(255,255,255,0.05); padding: 8px 12px; border-radius: 10px; margin-top: 6px; }
+.join-row { display: flex; gap: 6px; margin-top: 10px; }
+.join-row input {
+  flex: 1; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 8px 12px;
+  color: #fff; font-size: 18px; letter-spacing: 4px; text-align: center; text-transform: uppercase;
+}
+#room-badge {
+  position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 12; display: none;
+  background: rgba(0,0,0,0.65); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 4px 14px; font-size: 13px;
+}
+#room-badge.show { display: block; }
+#room-badge b { letter-spacing: 2px; color: var(--gold); }
+#event-banner {
+  position: fixed; top: 100px; right: 10px; z-index: 12; display: none; pointer-events: none;
+  background: rgba(0,0,0,0.75); border: 2px solid var(--gold); border-radius: 12px; padding: 6px 14px; font-size: 15px; font-weight: 700;
+}
+#event-banner.show { display: block; animation: pulse 1.4s infinite; }
+#event-banner small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+
+/* ───── settings ───── */
+.settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.settings .card .choices { margin-bottom: 6px; }
+.slider { display: grid; grid-template-columns: 80px 1fr 48px; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
+.slider input { width: 100%; accent-color: var(--accent); }
+.slider b { text-align: left; font-size: 13px; }
+
+/* ───── tutorial & tips ───── */
+#tutorial {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 35; display: none;
+  background: rgba(15,23,42,0.95); border: 2px solid var(--gold); border-radius: 16px; padding: 12px 18px;
+  width: min(440px, 92vw); text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+#tutorial.show { display: block; animation: slideDown .35s ease-out; }
+#tutorial .step { font-size: 12px; color: var(--gold); margin-bottom: 2px; }
+#tutorial .text { font-size: 17px; font-weight: 700; line-height: 1.5; }
+#tutorial .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+#tutorial .dots { display: flex; justify-content: center; gap: 5px; margin-top: 8px; }
+#tutorial .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.2); }
+#tutorial .dots i.on { background: var(--gold); }
+#tutorial button { margin-top: 8px; font-size: 12px; color: var(--muted); background: none; text-decoration: underline; }
+@keyframes slideDown { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+#tip {
+  position: fixed; left: 50%; bottom: 24%; transform: translateX(-50%); z-index: 31; display: none;
+  background: rgba(0,0,0,0.7); border-radius: 12px; padding: 8px 16px; font-size: 15px; max-width: 90vw; text-align: center;
+}
+#tip.show { display: block; }
+
 /* ───── phones ───── */
 @media (max-width: 760px) {
   .play-grid { grid-template-columns: 1fr; }
+  .online-grid { grid-template-columns: 1fr; }
+  #event-banner { top: 150px; }
+  #room-badge { bottom: auto; top: 96px; font-size: 11px; }
   .hero { flex-direction: row; flex-wrap: wrap; justify-content: center; }
   .preview.big { width: 90px; height: 90px; }
   .menu-header .logo { font-size: 16px; }
@@ -195,6 +252,8 @@ input { font-family: inherit; user-select: text; -webkit-user-select: text; }
   .icon-btn { width: 34px; height: 34px; }
   #countdown { font-size: 90px; }
   #toasts { top: 128px; }
+  #tutorial { top: 136px; }
+  #tutorial .text { font-size: 15px; }
   .toast { font-size: 13px; }
 }
 @media (max-width: 760px), (pointer: coarse) {

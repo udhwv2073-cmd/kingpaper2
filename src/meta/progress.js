@@ -17,7 +17,11 @@ const defaults = () => ({
   daily: { last: '', streak: 0 },
   challenge: { date: '', done: false },
   totals: { powerups: 0, captures: 0 },
-  settings: { mode: 'classic', map: 'square', difficulty: 'normal' },
+  settings: {
+    mode: 'classic', map: 'square', difficulty: 'normal', world: 'classic',
+    sfx: 70, music: 60, joySide: 'left', joySize: 'normal', quality: 'high', tips: true,
+  },
+  tutorialDone: false,
 });
 
 let state = load();
@@ -53,6 +57,11 @@ export function setName(name) {
 
 export function setSetting(key, value) {
   state.settings[key] = value;
+  save();
+}
+
+export function setTutorialDone(done = true) {
+  state.tutorialDone = done;
   save();
 }
 

@@ -464,6 +464,27 @@ export class InputManager {
   }
 
   /**
+   * تغيير مكان وحجم أدوات التحكم باللمس
+   * @param {{side?: 'left'|'right', size?: 'small'|'normal'|'large'}} opts
+   */
+  setLayout({ side = 'left', size = 'normal' } = {}) {
+    const scale = { small: 0.8, normal: 1, large: 1.25 }[size] || 1;
+    const joyLeft = side !== 'right';
+    if (joystickContainer) {
+      joystickContainer.style.left = joyLeft ? '20px' : 'auto';
+      joystickContainer.style.right = joyLeft ? 'auto' : '20px';
+      joystickContainer.style.transformOrigin = joyLeft ? 'left bottom' : 'right bottom';
+      joystickContainer.style.transform = `scale(${scale})`;
+    }
+    if (captureBtn) {
+      captureBtn.style.right = joyLeft ? '20px' : 'auto';
+      captureBtn.style.left = joyLeft ? 'auto' : '20px';
+      captureBtn.style.transformOrigin = joyLeft ? 'right bottom' : 'left bottom';
+      captureBtn.style.scale = String(scale);
+    }
+  }
+
+  /**
    * إظهار/إخفاء عناصر التحكم باللمس
    * @param {boolean} show
    */

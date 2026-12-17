@@ -14,6 +14,9 @@ let audioCtx = null;
 /** عقدة التحكم في مستوى الصوت الرئيسي */
 let masterGain = null;
 
+/** مستوى الموسيقى (0-1) منفصل عن المؤثرات */
+let musicVolume = 0.6;
+
 /** حالة الكتم */
 let isMuted = false;
 
@@ -480,7 +483,7 @@ export function playBackgroundMusic() {
     currentSource.buffer = buffer;
     
     currentGain = ctx.createGain();
-    currentGain.gain.value = 0.08 * masterVolume;
+    currentGain.gain.value = 0.13 * musicVolume;
     if (isMuted) currentGain.gain.value = 0;
     
     currentSource.connect(currentGain);
@@ -628,9 +631,19 @@ export function playTickSound(options = {}) {
   }), { volume: 0.25, ...options });
 }
 
+export function setMusicVolume(v) {
+  musicVolume = Math.max(0, Math.min(1, v));
+}
+
+export function getMusicVolume() {
+  return musicVolume;
+}
+
 export const Sfx = {
   init: initAudio,
   setVolume: setMasterVolume,
+  setMusicVolume,
+  getMusicVolume,
   getVolume: getMasterVolume,
   setMuted,
   isMuted: isMutedState,

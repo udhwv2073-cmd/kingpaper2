@@ -273,12 +273,12 @@ export function checkHeadOn() {
 export function updatePlayer(p, dt) {
   if (!p.alive) return;
   let diff = Math.atan2(Math.sin(p.targetAngle - p.angle), Math.cos(p.targetAngle - p.angle));
-  const maxTurn = CONFIG.TURN_RATE * dt;
+  const maxTurn = CONFIG.TURN_RATE * world.mods.turn * dt;
   diff = Math.max(-maxTurn, Math.min(maxTurn, diff));
   p.angle += diff;
 
   const fx = effects(p);
-  const step = CONFIG.PLAYER_SPEED * (p.speedMul || 1) * (fx.speed > 0 ? 1.5 : 1) * dt;
+  const step = CONFIG.PLAYER_SPEED * world.mods.speed * (p.speedMul || 1) * (fx.speed > 0 ? 1.5 : 1) * dt;
   p.x += Math.cos(p.angle) * step;
   p.y += Math.sin(p.angle) * step;
 

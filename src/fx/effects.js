@@ -13,6 +13,7 @@ export class Effects {
     this.rings = [];
     this.shakeAmount = 0;
     this.flash = new Map(); // playerId -> seconds left
+    this.particleScale = 1; // lower on the battery-saving quality setting
   }
 
   reset() {
@@ -25,6 +26,7 @@ export class Effects {
 
   /** explosion of particles */
   burst(x, y, color, count = 24, speed = 9, life = 0.8) {
+    count = Math.max(4, Math.round(count * this.particleScale));
     for (let i = 0; i < count && this.particles.length < MAX_PARTICLES; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = speed * (0.35 + Math.random() * 0.65);

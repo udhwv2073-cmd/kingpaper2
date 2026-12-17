@@ -26,6 +26,8 @@ export class PowerUpManager {
     this.coinTimer = 0.5;
     this.nextId = 1;
     this.enabled = true;
+    this.fancy = true; // glow effects (off on battery-saving quality)
+    this.rate = 1;     // spawn speed (the space world has more power-ups)
   }
 
   reset() {
@@ -73,7 +75,7 @@ export class PowerUpManager {
 
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer = 5 + Math.random() * 4;
+      this.timer = (5 + Math.random() * 4) / this.rate;
       if (powerCount < MAX_POWERUPS) {
         const types = ['speed', 'speed', 'shield', 'ghost', 'magnet'];
         this.spawn(types[Math.floor(Math.random() * types.length)]);
@@ -123,8 +125,10 @@ export class PowerUpManager {
       const r = it.type === 'coin' ? 0.5 : 0.75;
       ctx.save();
       ctx.translate(it.x, it.y + bob);
-      ctx.shadowColor = def.color;
-      ctx.shadowBlur = 10;
+      if (this.fancy) {
+        ctx.shadowColor = def.color;
+        ctx.shadowBlur = 10;
+      }
       ctx.fillStyle = it.type === 'coin' ? 'rgba(245,158,11,0.25)' : 'rgba(15,15,30,0.85)';
       ctx.strokeStyle = def.color;
       ctx.lineWidth = 0.12;

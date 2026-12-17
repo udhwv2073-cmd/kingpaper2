@@ -11,6 +11,8 @@ export class World {
     this.blocked = new Uint8Array(this.W * this.H);
     this.playable = this.W * this.H;
     this.shape = 'square';
+    // global multipliers set by the world (ice, space) and round events (storm, rush)
+    this.mods = { speed: 1, turn: 1 };
     this.players = new Map();
     this.dirty = [];
     // Event hooks (set by the game): onKill(victim, killer, reason), onCapture(player, gained),
@@ -38,6 +40,7 @@ export class World {
     if (nextP) nextP.area++;
     this.owner[idx] = id;
     this.dirty.push(idx);
+    if (this.netLog) this.netLog.push(idx); // online host: changes to send to the guests
   }
 
   /**
