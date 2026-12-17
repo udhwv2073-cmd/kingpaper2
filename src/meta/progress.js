@@ -5,6 +5,7 @@
  */
 
 import { SkinManager } from '../ui/skins.js';
+import { t } from '../i18n/index.js';
 
 const KEY = 'king_territory_progress';
 
@@ -104,23 +105,29 @@ export function xpForGame(g) {
 
 // ───────────── Achievements ─────────────
 export const ACHIEVEMENTS = [
-  { id: 'first_capture', icon: '🏁', name: 'أول أرض',        desc: 'استولِ على أرض لأول مرة',          reward: 50,  test: (g) => g.captures >= 1 },
-  { id: 'first_kill',    icon: '⚔️', name: 'أول ضحية',       desc: 'اقطع خط منافس',                    reward: 75,  test: (g) => g.kills >= 1 },
-  { id: 'kills_5',       icon: '💀', name: 'صيّاد',           desc: '5 قتلات في جولة واحدة',            reward: 200, test: (g) => g.kills >= 5 },
-  { id: 'streak_3',      icon: '🔥', name: 'سلسلة نارية',     desc: '3 قتلات خلال 10 ثوانٍ',            reward: 200, test: (g) => g.bestStreak >= 3 },
-  { id: 'area_10',       icon: '🗺️', name: 'مستوطن',          desc: 'امتلك 10% من الخريطة',             reward: 100, test: (g) => g.bestPercent >= 10 },
-  { id: 'area_25',       icon: '🏰', name: 'إمبراطور',        desc: 'امتلك 25% من الخريطة',             reward: 250, test: (g) => g.bestPercent >= 25 },
-  { id: 'first_win',     icon: '🏆', name: 'الملك',           desc: 'فز بجولة',                          reward: 300, test: (g) => g.won },
-  { id: 'fast_win',      icon: '⚡', name: 'برق',             desc: 'فز في أقل من دقيقتين',             reward: 400, test: (g) => g.won && g.time < 120 },
-  { id: 'timed_win',     icon: '⏱️', name: 'سيد الوقت',       desc: 'فز في وضع السباق',                 reward: 250, test: (g) => g.won && g.mode === 'timed' },
-  { id: 'survival_win',  icon: '🛡️', name: 'الناجي الأخير',   desc: 'فز في وضع البقاء',                 reward: 300, test: (g) => g.won && g.mode === 'survival' },
-  { id: 'hard_win',      icon: '🧠', name: 'لا يُقهر',         desc: 'فز ضد البوتات الصعبة',             reward: 500, test: (g) => g.won && g.difficulty === 'hard' },
-  { id: 'powerups_20',   icon: '✨', name: 'جامع القوى',      desc: 'التقط 20 قوة خاصة (إجمالي)',       reward: 150, test: (g, t) => t.powerups >= 20 },
-  { id: 'games_10',      icon: '🎮', name: 'مدمن',            desc: 'العب 10 جولات',                    reward: 150, test: (g, t, s) => s.totalGames >= 10 },
-  { id: 'kills_50',      icon: '☠️', name: 'أسطورة',          desc: '50 قتلة (إجمالي)',                 reward: 400, test: (g, t, s) => s.totalKills >= 50 },
-  { id: 'level_5',       icon: '⭐', name: 'نجم صاعد',        desc: 'صل للمستوى 5',                     reward: 200, test: (g, t, s, lvl) => lvl >= 5 },
-  { id: 'level_10',      icon: '🌟', name: 'محترف',           desc: 'صل للمستوى 10',                    reward: 500, test: (g, t, s, lvl) => lvl >= 10 },
+  { id: 'first_capture', icon: '🏁', reward: 50,  test: (g) => g.captures >= 1 },
+  { id: 'first_kill',    icon: '⚔️', reward: 75,  test: (g) => g.kills >= 1 },
+  { id: 'kills_5',       icon: '💀', reward: 200, test: (g) => g.kills >= 5 },
+  { id: 'streak_3',      icon: '🔥', reward: 200, test: (g) => g.bestStreak >= 3 },
+  { id: 'area_10',       icon: '🗺️', reward: 100, test: (g) => g.bestPercent >= 10 },
+  { id: 'area_25',       icon: '🏰', reward: 250, test: (g) => g.bestPercent >= 25 },
+  { id: 'first_win',     icon: '🏆', reward: 300, test: (g) => g.won },
+  { id: 'fast_win',      icon: '⚡', reward: 400, test: (g) => g.won && g.time < 120 },
+  { id: 'timed_win',     icon: '⏱️', reward: 250, test: (g) => g.won && g.mode === 'timed' },
+  { id: 'survival_win',  icon: '🛡️', reward: 300, test: (g) => g.won && g.mode === 'survival' },
+  { id: 'hard_win',      icon: '🧠', reward: 500, test: (g) => g.won && g.difficulty === 'hard' },
+  { id: 'powerups_20',   icon: '✨', reward: 150, test: (g, t) => t.powerups >= 20 },
+  { id: 'games_10',      icon: '🎮', reward: 150, test: (g, t, s) => s.totalGames >= 10 },
+  { id: 'kills_50',      icon: '☠️', reward: 400, test: (g, t, s) => s.totalKills >= 50 },
+  { id: 'level_5',       icon: '⭐', reward: 200, test: (g, t, s, lvl) => lvl >= 5 },
+  { id: 'level_10',      icon: '🌟', reward: 500, test: (g, t, s, lvl) => lvl >= 10 },
 ];
+
+// names come from the translations: ach.<id> and ach.<id>.desc
+for (const a of ACHIEVEMENTS) {
+  Object.defineProperty(a, 'name', { get: () => t(`ach.${a.id}`) });
+  Object.defineProperty(a, 'desc', { get: () => t(`ach.${a.id}.desc`) });
+}
 
 export function isAchieved(id) { return !!state.achievements[id]; }
 
@@ -189,15 +196,17 @@ export function claimDaily() {
 
 // ───────────── Daily challenge ─────────────
 const CHALLENGES = [
-  { id: 'kills3',    text: 'اقتل 3 بوتات في جولة واحدة',        test: (g) => g.kills >= 3 },
-  { id: 'area15',    text: 'امتلك 15% من الخريطة',              test: (g) => g.bestPercent >= 15 },
-  { id: 'power5',    text: 'التقط 5 قوى خاصة في جولة واحدة',    test: (g) => g.powerups >= 5 },
-  { id: 'survive90', text: 'ابقَ حياً 90 ثانية',                test: (g) => g.time >= 90 },
-  { id: 'capture8',  text: 'نفّذ 8 عمليات استيلاء في جولة',     test: (g) => g.captures >= 8 },
-  { id: 'timed10',   text: 'امتلك 10% في وضع السباق',           test: (g) => g.mode === 'timed' && g.bestPercent >= 10 },
-  { id: 'circle12',  text: 'امتلك 12% في الخريطة الدائرية',     test: (g) => g.map === 'circle' && g.bestPercent >= 12 },
-  { id: 'streak2',   text: 'قتلتان خلال 10 ثوانٍ',              test: (g) => g.bestStreak >= 2 },
+  { id: 'kills3',    test: (g) => g.kills >= 3 },
+  { id: 'area15',    test: (g) => g.bestPercent >= 15 },
+  { id: 'power5',    test: (g) => g.powerups >= 5 },
+  { id: 'survive90', test: (g) => g.time >= 90 },
+  { id: 'capture8',  test: (g) => g.captures >= 8 },
+  { id: 'timed10',   test: (g) => g.mode === 'timed' && g.bestPercent >= 10 },
+  { id: 'circle12',  test: (g) => g.map === 'circle' && g.bestPercent >= 12 },
+  { id: 'streak2',   test: (g) => g.bestStreak >= 2 },
 ];
+
+for (const c of CHALLENGES) Object.defineProperty(c, 'text', { get: () => t(`ch.${c.id}`), enumerable: true });
 
 export const CHALLENGE_REWARD = { coins: 150, xp: 120 };
 
@@ -207,7 +216,7 @@ export function getDailyChallenge() {
   for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const ch = CHALLENGES[h % CHALLENGES.length];
   const done = state.challenge.date === key && state.challenge.done;
-  return { ...ch, done };
+  return { id: ch.id, text: ch.text, test: ch.test, done };
 }
 
 /** Returns true if the challenge got completed by this game */

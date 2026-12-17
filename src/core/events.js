@@ -4,11 +4,18 @@
  */
 
 export const ROUND_EVENTS = {
-  storm:  { icon: '🌪️', name: 'عاصفة!',        desc: 'الجميع أبطأ',              duration: 12, speed: 0.7 },
-  rush:   { icon: '⚡',  name: 'جنون السرعة!',  desc: 'الجميع أسرع',              duration: 10, speed: 1.3 },
-  coins:  { icon: '💰', name: 'مطر العملات!',   desc: 'عملات في كل مكان',         duration: 8 },
-  golden: { icon: '🌟', name: 'الساعة الذهبية!', desc: 'عملات مضاعفة من الاستيلاء', duration: 15, coinMul: 2 },
+  storm:  { icon: '🌪️', duration: 12, speed: 0.7 },
+  rush:   { icon: '⚡',  duration: 10, speed: 1.3 },
+  coins:  { icon: '💰', duration: 8 },
+  golden: { icon: '🌟', duration: 15, coinMul: 2 },
 };
+
+import { t } from '../i18n/index.js';
+
+for (const [id, e] of Object.entries(ROUND_EVENTS)) {
+  Object.defineProperty(e, 'name', { get: () => t(`event.${id}`) });
+  Object.defineProperty(e, 'desc', { get: () => t(`event.${id}.desc`) });
+}
 
 export class RoundEvents {
   constructor() {

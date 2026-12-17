@@ -5,54 +5,55 @@
 
 export const WORLDS = {
   classic: {
-    icon: '🏰', name: 'المملكة', unlock: 1,
-    desc: 'العالم الأصلي — بدون مفاجآت',
+    icon: '🏰', unlock: 1,
     bg: '#0f0f1e', floor: '#1a1a2e', grid: 'rgba(255,255,255,0.04)', border: 'rgba(255,80,80,0.8)',
     wall: [52, 52, 79], wallTop: [70, 70, 100],
     ambient: null,
     twist: {},
   },
   forest: {
-    icon: '🌳', name: 'الغابة', unlock: 1,
-    desc: 'أشجار متناثرة تسدّ الطريق — خطّط مسارك',
+    icon: '🌳', unlock: 1,
     bg: '#0b1a10', floor: '#12261a', grid: 'rgba(160,255,160,0.05)', border: 'rgba(120,200,90,0.8)',
     wall: [34, 78, 40], wallTop: [58, 120, 60],
     ambient: { kind: 'leaf', color: 'rgba(132,204,22,0.55)', count: 26 },
     twist: { trees: true },
   },
   ice: {
-    icon: '❄️', name: 'الجليد', unlock: 2,
-    desc: 'الأرض زلقة: الدوران أبطأ',
+    icon: '❄️', unlock: 2,
     bg: '#0b1626', floor: '#16263d', grid: 'rgba(186,230,253,0.07)', border: 'rgba(125,211,252,0.9)',
     wall: [96, 140, 170], wallTop: [170, 210, 235],
     ambient: { kind: 'snow', color: 'rgba(255,255,255,0.7)', count: 60 },
     twist: { turnMul: 0.55 },
   },
   desert: {
-    icon: '🏜️', name: 'الصحراء', unlock: 3,
-    desc: 'العواصف الرملية تأتي كثيراً وتبطّئ الجميع',
+    icon: '🏜️', unlock: 3,
     bg: '#1f160b', floor: '#2e2212', grid: 'rgba(253,224,171,0.06)', border: 'rgba(245,158,11,0.85)',
     wall: [120, 90, 50], wallTop: [170, 130, 70],
     ambient: { kind: 'dust', color: 'rgba(253,230,138,0.35)', count: 45 },
     twist: { eventBias: 'storm', eventEvery: 30 },
   },
   space: {
-    icon: '🌌', name: 'الفضاء', unlock: 5,
-    desc: 'جاذبية منخفضة: الجميع أسرع والقوى الخاصة أكثر',
+    icon: '🌌', unlock: 5,
     bg: '#05030f', floor: '#0d0a22', grid: 'rgba(167,139,250,0.07)', border: 'rgba(167,139,250,0.9)',
     wall: [60, 40, 110], wallTop: [95, 70, 160],
     ambient: { kind: 'star', color: 'rgba(255,255,255,0.8)', count: 90 },
     twist: { speedMul: 1.15, powerupRate: 1.8 },
   },
   volcano: {
-    icon: '🌋', name: 'البركان', unlock: 8,
-    desc: 'برك حمم في كل مكان — لمسة واحدة تحرقك',
+    icon: '🌋', unlock: 8,
     bg: '#160606', floor: '#240c0a', grid: 'rgba(252,165,165,0.05)', border: 'rgba(239,68,68,0.95)',
     wall: [180, 50, 20], wallTop: [251, 146, 60],
     ambient: { kind: 'ember', color: 'rgba(251,146,60,0.8)', count: 50 },
     twist: { lava: true },
   },
 };
+
+import { t } from '../i18n/index.js';
+
+for (const [id, w] of Object.entries(WORLDS)) {
+  Object.defineProperty(w, 'name', { get: () => t(`world.${id}`) });
+  Object.defineProperty(w, 'desc', { get: () => t(`world.${id}.desc`) });
+}
 
 /** Deterministic random so every player of an online room gets the same map. */
 export function seeded(seed) {

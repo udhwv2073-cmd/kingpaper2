@@ -15,6 +15,7 @@ import { Minimap } from './render/minimap.js';
 import { TerritoryLayer } from './render/territory.js';
 import { Effects, toast, vibrate } from './fx/effects.js';
 import { Sfx } from './audio/Sfx.js';
+import { t, applyDocument, onLangChange, botNames, skinName } from './i18n/index.js';
 import {
   getProgress, xpForGame, addXP, checkAchievements, checkChallenge, addTotals, recordBest,
   CHALLENGE_REWARD, xpForLevel, setTutorialDone,
@@ -60,11 +61,11 @@ function stopMusic() { if (backgroundMusic) { backgroundMusic.stop(); background
 const players = world.players;
 players.clear();
 
-const human = new Player(1, 'أنت', SkinManager.getEquippedSkinData().body.color || CONFIG.COLORS[0]);
+applyDocument();
+const human = new Player(1, t('you'), SkinManager.getEquippedSkinData().body.color || CONFIG.COLORS[0]);
 human.alive = false;
 players.set(1, human);
 
-const BOT_NAMES = ['صقر', 'نمر', 'ذئب', 'فهد', 'نسر', 'ثعلب', 'أسد', 'غزال', 'دب', 'برق'];
 const PERSONALITIES = ['balanced', 'aggressive', 'greedy', 'coward', 'balanced', 'aggressive', 'greedy'];
 const botCount = CONFIG.BOT_COUNT;
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -76,7 +77,8 @@ function randomBotSkin() {
 }
 
 function makeBot(id, i) {
-  const bot = new Player(id, BOT_NAMES[i % BOT_NAMES.length], CONFIG.COLORS[(i + 1) % CONFIG.COLORS.length]);
+  const names = botNames();
+  const bot = new Player(id, names[i % names.length], CONFIG.COLORS[(i + 1) % CONFIG.COLORS.length]);
   bot.isBot = true;
   bot.personality = PERSONALITIES[i % PERSONALITIES.length];
   bot.skin = randomBotSkin();
@@ -211,13 +213,30 @@ const menu = createMenu({
     joinSlot: async (n) => enterAsClient(await joinSlot(n, myHello(), clientHooks)),
   },
   extraButtons: [
-    { id: 'sound', label: () => (Sfx.isMuted() ? '🔇 الصوت' : '🔊 الصوت'), action: () => { Sfx.setMuted(!Sfx.isMuted()); if (Sfx.isMuted()) stopMusic(); } },
-    { id: 'vibrate', label: () => (localStorage.getItem('king_vibrate') === 'off' ? '📴 الاهتزاز' : '📳 الاهتزاز'),
+    { id: 'sound', label: () => (Sfx.isMuted() ? t('tool.soundOff') : t('tool.sound')), action: () => { Sfx.setMuted(!Sfx.isMuted()); if (Sfx.isMuted()) stopMusic(); } },
+    { id: 'vibrate', label: () => (localStorage.getItem('king_vibrate') === 'off' ? t('tool.vibrateOff') : t('tool.vibrate')),
       action: () => localStorage.setItem('king_vibrate', localStorage.getItem('king_vibrate') === 'off' ? 'on' : 'off') },
-    { id: 'fullscreen', label: () => (document.fullscreenElement ? '🗗 تصغير' : '⛶ ملء الشاشة'), action: toggleFullscreen },
-    { id: 'install', label: () => '📲 ثبّت التطبيق', action: installApp },
+    { id: 'fullscreen', label: () => (document.fullscreenElement ? t('tool.exitFullscreen') : t('tool.fullscreen')), action: toggleFullscreen },
+    { id: 'install', label: () => t('tool.install'), action: installApp },
   ],
 });
+
+// ───────────── Language ─────────────
+function applyLanguageTexts() {
+  const hint = document.querySelector('.controls-hint');
+  if (hint) hint.textContent = t('controlsHint');
+  input.relabel();
+  // bots get names in the new language (online, the host's names are kept)
+  if (!net) {
+    const names = botNames();
+    for (const p of players.values()) if (p.isBot) p.name = names[(p.id - 2) % names.length];
+  }
+  if (!getProgress().name && !isClient()) human.name = t('you');
+  if (state !== 'menu') updateHud();
+  if (tutorial) renderTutorial();
+  roomBadge();
+}
+onLangChange(applyLanguageTexts);
 
 // ───────────── Settings ─────────────
 function applySettings(s) {
@@ -235,24 +254,13 @@ function applySettings(s) {
 applySettings(getProgress().settings);
 
 // ───────────── Tips ─────────────
-const TIPS = [
-  '💡 ارجع إلى أرضك بسرعة — الخط الطويل خطر!',
-  '💡 الدرع 🛡️ يحميك من قطع خطك مرة واحدة',
-  '💡 الشبح 👻 يجعلك تمر فوق الخطوط بأمان',
-  '💡 المغناطيس 🧲 يجذب العملات إليك',
-  '💡 اقطع خط منافس لتربح 50 💰',
-  '💡 عندما يتوهج خطك بالأحمر — عدو قريب، ارجع!',
-  '💡 البوت «الجبان» نادراً ما يهاجم، و«الهجومي» يطاردك',
-  '💡 استيلاء ضخم = عملات أكثر',
-  '💡 في وضع البقاء لا عودة بعد الموت — العب بحذر',
-  '💡 أنجز تحدي اليوم لتربح 150 💰 إضافية',
-];
+const TIPS = Array.from({ length: 10 }, (_, i) => `tip.${i + 1}`);
 
 function showTip() {
   const s = getProgress().settings;
   const el = $('tip');
   if (s.tips === 'off' || s.tips === false || tutorial) { el.classList.remove('show'); return; }
-  el.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+  el.textContent = t(TIPS[Math.floor(Math.random() * TIPS.length)]);
   el.classList.add('show');
 }
 
@@ -262,23 +270,23 @@ let tutorial = null; // { step, t, x, y }
 
 const TUTORIAL_STEPS = [
   {
-    text: isTouch ? '🕹️ حرّك لاعبك بعصا التحكم' : '⌨️ حرّك لاعبك بالأسهم أو WASD',
-    sub: 'جرّب أن تتحرك قليلاً',
+    text: isTouch ? 'tut.move.touch' : 'tut.move.keys',
+    sub: 'tut.move.sub',
     done: (tu) => Math.hypot(human.x - tu.x, human.y - tu.y) > 4,
   },
   {
-    text: '🚶 اخرج من أرضك الملوّنة',
-    sub: 'عندما تخرج ترسم خلفك خطاً',
+    text: 'tut.out',
+    sub: 'tut.out.sub',
     done: () => human.trailCells.length > 8,
   },
   {
-    text: '🏠 ارجع إلى أرضك الآن!',
-    sub: 'كل المساحة التي أحطتها بخطك تصبح ملكك',
+    text: 'tut.back',
+    sub: 'tut.back.sub',
     done: () => g.captures >= 1,
   },
   {
-    text: '✨ التقط القوة الخاصة المضيئة',
-    sub: '⚡ سرعة · 🛡️ درع · 👻 شبح · 🧲 مغناطيس — ثم ارجع لأرضك',
+    text: 'tut.power',
+    sub: 'tut.power.sub',
     done: () => g.powerups >= 1 && human.trailCells.length === 0,
     duration: 20,
     enter: () => {
@@ -293,14 +301,14 @@ const TUTORIAL_STEPS = [
     },
   },
   {
-    text: '⚠️ احذر: إذا قطع أحدٌ خطك تخسر',
-    sub: 'والعكس: اقطع خطوط البوتات لتربح 50 💰',
+    text: 'tut.warn',
+    sub: 'tut.warn.sub',
     duration: 5,
-    enter: () => toast('🤖 البوتات بدأت تتحرك — كن حذراً!', 'info', 2500),
+    enter: () => toast(t('botsMoving'), 'info', 2500),
   },
   {
-    text: '👑 امتلك 50% من الخريطة لتفوز!',
-    sub: 'أنهيت الدرس — بالتوفيق يا بطل',
+    text: 'tut.goal',
+    sub: 'tut.goal.sub',
     duration: 4,
   },
 ];
@@ -315,11 +323,11 @@ function renderTutorial() {
   if (!tutorial) { el.classList.remove('show'); return; }
   const st = TUTORIAL_STEPS[tutorial.step];
   el.innerHTML = `
-    <div class="step">الدرس التعليمي ${tutorial.step + 1}/${TUTORIAL_STEPS.length}</div>
-    <div class="text">${st.text}</div>
-    <div class="sub">${st.sub}</div>
+    <div class="step">${t('tut.step', { n: tutorial.step + 1, t: TUTORIAL_STEPS.length })}</div>
+    <div class="text">${t(st.text)}</div>
+    <div class="sub">${t(st.sub)}</div>
     <div class="dots">${TUTORIAL_STEPS.map((_, i) => `<i class="${i <= tutorial.step ? 'on' : ''}"></i>`).join('')}</div>
-    <button data-act="skip-tutorial">تخطي الدرس</button>`;
+    <button data-act="skip-tutorial">${t('tut.skip')}</button>`;
   el.classList.remove('show');
   void el.offsetWidth;
   el.classList.add('show');
@@ -337,7 +345,7 @@ function finishTutorial(skipped) {
     SkinManager.addCoins(100);
     if (g) g.coins += 100;
     Sfx.achievement();
-    toast('🎓 أنهيت الدرس! +100 💰', 'gold', 3000);
+    toast(t('tutorialDone'), 'gold', 3000);
   }
 }
 
@@ -387,7 +395,7 @@ function startGame(s, withTutorial = false) {
   settings = { ...getProgress().settings, ...s };
   tutorial = withTutorial ? { step: 0, t: 0, x: 0, y: 0 } : null;
   const pr = getProgress();
-  human.name = pr.name || 'أنت';
+  human.name = pr.name || t('you');
   human.color = SkinManager.getEquippedSkinData().body.color || CONFIG.COLORS[0];
   setupWorld(true);
   g = newGameStats();
@@ -436,12 +444,12 @@ function pause() {
   input.setTouchControlsVisible(false);
   $('danger').classList.remove('on');
   $('pause').innerHTML = `<div class="box">
-    <h2>⏸ إيقاف مؤقت</h2>
+    <h2>${t('pause.title')}</h2>
     <p class="rank">${MODES[settings.mode].icon} ${MODES[settings.mode].name} · ${MAPS[settings.map].icon} ${MAPS[settings.map].name} · ${DIFFS[settings.difficulty].icon} ${DIFFS[settings.difficulty].name}</p>
     <div class="btns">
-      <button class="btn-primary" data-act="resume">▶ متابعة</button>
-      <button class="btn-ghost" data-act="restart">🔄 من جديد</button>
-      <button class="btn-ghost" data-act="menu">🏠 القائمة</button>
+      <button class="btn-primary" data-act="resume">${t('pause.resume')}</button>
+      <button class="btn-ghost" data-act="restart">${t('pause.restart')}</button>
+      <button class="btn-ghost" data-act="menu">${t('pause.menu')}</button>
     </div></div>`;
   $('pause').style.display = 'flex';
 }
@@ -477,13 +485,13 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') {
     Sfx.setMuted(!Sfx.isMuted());
     if (Sfx.isMuted()) stopMusic(); else if (state === 'playing') startMusic();
-    toast(Sfx.isMuted() ? '🔇 الصوت مكتوم' : '🔊 الصوت يعمل');
+    toast(Sfx.isMuted() ? t('muted') : t('unmuted'));
   }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !net) pause(); });
 
 // ───────────── Rule events ─────────────
-const KILL_TEXT = { cut: 'قطعت خط', head: 'صدمت', land: 'استوليت على كل أرض', spawn: 'قطعت خط' };
+const KILL_KEY = { cut: 'kill.cut', head: 'kill.head', land: 'kill.land', spawn: 'kill.cut' };
 
 world.onKill = (victim, killer, reason) => {
   if (isHost()) netEvents.push(['k', victim.id, killer ? killer.id : 0, reason]);
@@ -499,9 +507,9 @@ world.onKill = (victim, killer, reason) => {
   if (victim === human) {
     Sfx.death();
     vibrate([80, 60, 200]);
-    const by = killer && killer !== human ? ` — بواسطة <b>${esc(killer.name)}</b>`
-      : reason === 'wall' ? ' — اصطدمت بالجدار' : reason === 'self' ? ' — قطعت خطك' : '';
-    toast(`💀 خسرت${by}`, 'bad', 2500);
+    const by = killer && killer !== human ? t('msg.by', { name: `<b>${esc(killer.name)}</b>` })
+      : reason === 'wall' ? t('msg.wall') : reason === 'self' ? t('msg.self') : '';
+    toast(t('msg.lost') + by, 'bad', 2500);
     return;
   }
   if (killer === human) {
@@ -516,7 +524,7 @@ world.onKill = (victim, killer, reason) => {
     vibrate(40);
     fx.text(victim.x, victim.y - 1, '+50 💰', '#FACC15', 1.4);
     const streak = g.killTimes.length >= 2 ? ` 🔥 x${g.killTimes.length}` : '';
-    toast(`⚔️ ${KILL_TEXT[reason] || 'قتلت'} <b>${esc(victim.name)}</b>! +50 💰${streak}`, 'kill');
+    toast(t(KILL_KEY[reason] || 'kill.other', { name: `<b>${esc(victim.name)}</b>`, streak }), 'kill');
   } else if (near && reason === 'cut') {
     Sfx.cut();
   }
@@ -540,10 +548,10 @@ world.onCapture = (p, gained) => {
   if (coins > 0) { SkinManager.addCoins(coins); g.coins += coins; }
   g.bestCombo = Math.max(g.bestCombo || 0, combo.n);
   if (combo.n >= 2) {
-    fx.text(human.x, human.y - 2.4, `🔥 كومبو x${combo.n}`, '#FB923C', 1.1);
-    if (combo.n === 3 || combo.n === 5) toast(`🔥 كومبو x${combo.n}! عملات مضاعفة`, 'gold', 1500);
+    fx.text(human.x, human.y - 2.4, t('combo', { n: combo.n }), '#FB923C', 1.1);
+    if (combo.n === 3 || combo.n === 5) toast(t('combo.toast', { n: combo.n }), 'gold', 1500);
   }
-  if (gained >= 150) { toast(`🏰 استيلاء ضخم! +${gained} خلية`, 'gold'); vibrate(30); }
+  if (gained >= 150) { toast(t('bigCapture', { n: gained }), 'gold'); vibrate(30); }
 };
 
 // ───────────── Round events ─────────────
@@ -572,7 +580,7 @@ world.onShield = (p) => {
   if (p === human && state === 'playing') {
     Sfx.shield();
     vibrate(60);
-    toast('🛡️ الدرع أنقذك!', 'good');
+    toast(t('shieldSaved'), 'good');
   }
 };
 
@@ -672,33 +680,33 @@ function endGame(won, reason) {
   const need = xpForLevel(pr.level);
 
   const rewards = [
-    ...ups.map(u => `⭐ المستوى ${u.level}! +${u.coins} 💰${u.skin ? ` + جلد <b>${esc(u.skin.name)}</b>` : ''}`),
-    ...achievements.map(a => `${a.icon} إنجاز: <b>${a.name}</b> +${a.reward} 💰`),
-    ...(challengeDone ? [`🎯 أنجزت تحدي اليوم! +${CHALLENGE_REWARD.coins} 💰 +${CHALLENGE_REWARD.xp} XP`] : []),
-    ...unlockedByStats.map(s => `🔓 فتحت جلد <b>${esc(s.name)}</b>`),
-    ...(newBest ? ['🏆 رقم قياسي جديد!'] : []),
+    ...ups.map(u => t('go.levelUp', { n: u.level, c: u.coins }) + (u.skin ? t('go.plusSkin', { name: `<b>${esc(skinName(u.skin))}</b>` }) : '')),
+    ...achievements.map(a => t('go.achievement', { icon: a.icon, name: `<b>${a.name}</b>`, r: a.reward })),
+    ...(challengeDone ? [t('go.challenge', { c: CHALLENGE_REWARD.coins, x: CHALLENGE_REWARD.xp })] : []),
+    ...unlockedByStats.map(sk => t('go.unlocked', { name: `<b>${esc(skinName(sk))}</b>` })),
+    ...(newBest ? [t('go.newBest')] : []),
   ];
 
   $('gameover').innerHTML = `<div class="box">
-    <h2>${won ? '🏆 انتصار!' : '💀 انتهت الجولة'}</h2>
-    <p class="rank">${reason ? esc(reason) + ' · ' : ''}المركز ${rank} من ${players.size} · ${MODES[settings.mode].icon} ${MODES[settings.mode].name}</p>
+    <h2>${won ? t('go.won') : t('go.over')}</h2>
+    <p class="rank">${reason ? esc(reason) + ' · ' : ''}${t('go.rank', { r: rank, n: players.size })} · ${MODES[settings.mode].icon} ${MODES[settings.mode].name}</p>
     <div class="stats">
-      <div class="stat"><span>🗺️ أكبر مساحة</span><b>${g.bestPercent.toFixed(1)}%</b></div>
-      <div class="stat"><span>⚔️ قتلات</span><b>${g.kills}${g.bestStreak >= 2 ? ` (🔥 x${g.bestStreak})` : ''}</b></div>
-      <div class="stat"><span>✨ قوى</span><b>${g.powerups}</b></div>
-      ${g.bestCombo >= 2 ? `<div class="stat"><span>🔥 أفضل كومبو</span><b>x${g.bestCombo}</b></div>` : ''}
-      <div class="stat"><span>⏱️ الوقت</span><b>${Math.floor(g.time / 60)}:${String(Math.floor(g.time % 60)).padStart(2, '0')}</b></div>
-      <div class="stat coins"><span>💰 عملات</span><b>+${g.coins}</b></div>
-      <div class="stat"><span>⭐ خبرة</span><b>+${xp} XP</b></div>
+      <div class="stat"><span>${t('go.biggest')}</span><b>${g.bestPercent.toFixed(1)}%</b></div>
+      <div class="stat"><span>${t('go.kills')}</span><b>${g.kills}${g.bestStreak >= 2 ? ` (🔥 x${g.bestStreak})` : ''}</b></div>
+      <div class="stat"><span>${t('go.powerups')}</span><b>${g.powerups}</b></div>
+      ${g.bestCombo >= 2 ? `<div class="stat"><span>${t('go.bestCombo')}</span><b>x${g.bestCombo}</b></div>` : ''}
+      <div class="stat"><span>${t('go.time')}</span><b>${Math.floor(g.time / 60)}:${String(Math.floor(g.time % 60)).padStart(2, '0')}</b></div>
+      <div class="stat coins"><span>${t('go.coins')}</span><b>+${g.coins}</b></div>
+      <div class="stat"><span>${t('go.xp')}</span><b>+${xp} XP</b></div>
     </div>
-    <div class="xp-line">المستوى ${pr.level} <div class="xpbar"><i style="width:${Math.min(100, (pr.xp / need) * 100)}%"></i></div></div>
+    <div class="xp-line">${t('go.level', { n: pr.level })} <div class="xpbar"><i style="width:${Math.min(100, (pr.xp / need) * 100)}%"></i></div></div>
     ${rewards.length ? `<div class="rewards">${rewards.map(r => `<div class="reward">${r}</div>`).join('')}</div>` : ''}
     <div class="btns">
       ${net
-        ? (roundOver ? '<p class="hint">⏳ جولة جديدة بعد لحظات...</p>' : '<button class="btn-primary" data-act="again">🔄 العودة للعب</button>')
-        : '<button class="btn-primary" data-act="again">🔄 مرة أخرى</button>'}
-      <button class="btn-ghost" data-act="share">📤 شارك</button>
-      <button class="btn-ghost" data-act="menu">${net ? '🚪 مغادرة الغرفة' : '🏠 القائمة'}</button>
+        ? (roundOver ? `<p class="hint">${t('go.newRoundSoon')}</p>` : `<button class="btn-primary" data-act="again">${t('go.backToPlay')}</button>`)
+        : `<button class="btn-primary" data-act="again">${t('go.again')}</button>`}
+      <button class="btn-ghost" data-act="share">${t('go.share')}</button>
+      <button class="btn-ghost" data-act="menu">${net ? t('on.leave') : t('go.menu')}</button>
     </div></div>`;
   setTimeout(() => { if (state === 'gameover') $('gameover').style.display = 'flex'; }, won ? 300 : 1100);
 }
@@ -714,13 +722,11 @@ $('gameover').addEventListener('click', (e) => {
 
 async function shareResult() {
   const url = location.href.split(/[?#]/)[0];
-  const text = g.won
-    ? `🏆 فزت في King Territory واحتليت ${g.bestPercent.toFixed(1)}% من الخريطة مع ${g.kills} قتلات! هل تستطيع التغلب علي؟`
-    : `👑 احتليت ${g.bestPercent.toFixed(1)}% من الخريطة وقتلت ${g.kills} في King Territory! هل تتغلب علي؟`;
+  const text = t(g.won ? 'share.won' : 'share.lost', { p: g.bestPercent.toFixed(1), k: g.kills });
   try {
     if (navigator.share) { await navigator.share({ title: 'King Territory', text, url }); return; }
     await navigator.clipboard.writeText(`${text}\n${url}`);
-    toast('📋 نُسخ النص والرابط — الصقه لأصدقائك', 'good');
+    toast(t('copied'), 'good');
   } catch {
     // the share sheet was closed
   }
@@ -732,9 +738,9 @@ function toggleFullscreen() {
   try {
     if (!document.fullscreenElement) {
       const r = (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
-      if (r && r.catch) r.catch(() => toast('⛶ ملء الشاشة غير مدعوم هنا'));
+      if (r && r.catch) r.catch(() => toast(t('fsUnsupported')));
     } else document.exitFullscreen?.();
-  } catch { toast('⛶ ملء الشاشة غير مدعوم هنا'); }
+  } catch { toast(t('fsUnsupported')); }
 }
 
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; });
@@ -745,8 +751,7 @@ async function installApp() {
     deferredInstall = null;
   } else {
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    toast(ios ? '📲 من Safari: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»'
-      : '📲 من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»', 'info', 4000);
+    toast(ios ? t('installIos') : t('installOther'), 'info', 4000);
   }
 }
 
@@ -757,7 +762,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       // cache the files this first visit already loaded, so the game works offline right away
       const files = performance.getEntriesByType('resource').map(e => e.name)
         .filter(u => u.startsWith(location.origin));
-      const cache = await caches.open('king-territory-v3');
+      const cache = await caches.open('king-territory-v4');
       await cache.addAll([...new Set(files)]);
     } catch { /* offline support is optional */ }
   });
@@ -776,25 +781,13 @@ const PALETTE = [...CONFIG.COLORS, '#14B8A6', '#A3E635', '#E879F9', '#FB7185', '
 
 function explainNetError(e) {
   const code = (e && (e.code || e.type)) || '';
-  return {
-    'not-found': 'لم أجد الغرفة — تأكد من الكود',
-    full: 'الغرفة ممتلئة',
-    'not-ready': 'المضيف ليس في جولة الآن، حاول بعد لحظات',
-    version: 'نسخة اللعبة عند المضيف مختلفة — حدّث الصفحة',
-    'no-answer': 'المضيف لا يستجيب',
-    'no-slot': 'كل الغرف العامة مشغولة، جرّب غرفة خاصة',
-    network: 'تعذّر الاتصال بخادم الغرف — تحقق من الإنترنت',
-    'server-error': 'تعذّر الاتصال بخادم الغرف',
-    'socket-error': 'تعذّر الاتصال بخادم الغرف',
-    'socket-closed': 'انقطع الاتصال بخادم الغرف',
-    timeout: 'انتهت مهلة الاتصال',
-    'browser-incompatible': 'متصفحك لا يدعم اللعب الجماعي',
-    webrtc: 'تعذّر الاتصال المباشر بالمضيف',
-  }[code] || 'حدث خطأ في الاتصال';
+  const key = { 'server-error': 'net.server', 'socket-error': 'net.server' }[code] || `net.${code}`;
+  const msg = t(key);
+  return msg === key ? t('net.other') : msg;
 }
 
 function myHello() {
-  return { name: getProgress().name || 'لاعب', color: human.color, skin: SkinManager.getEquippedSkinData().ids };
+  return { name: getProgress().name || t('player'), color: human.color, skin: SkinManager.getEquippedSkinData().ids };
 }
 
 function skinFromIds(ids, color) {
@@ -855,7 +848,7 @@ function roomBadge() {
   const humans = [...players.values()].filter(p => !p.isBot).length;
   const label = net.role === 'host' ? net.code : net.roomLabel;
   const isPrivate = label && !String(label).startsWith('#');
-  el.innerHTML = `🌐 ${isPrivate ? `كود الغرفة: <b>${esc(label)}</b>` : `غرفة عامة ${esc(label || '')}`} · 👥 ${humans}/${MAX_HUMANS}`;
+  el.innerHTML = `🌐 ${isPrivate ? t('on.badgeCode', { code: `<b>${esc(label)}</b>` }) : t('on.badgePublic', { room: esc(label || '') })} · 👥 ${humans}/${MAX_HUMANS}`;
   el.classList.add('show');
 }
 
@@ -872,7 +865,7 @@ const hostHooks = {
     const id = freeId();
     if (!id) return { error: 'full' };
     const color = freeColor(hello.color);
-    const p = new Player(id, String(hello.name || 'لاعب').slice(0, 14), color);
+    const p = new Player(id, String(hello.name || t('player')).slice(0, 14), color);
     p.isRemote = true;
     p.skin = skinFromIds(hello.skin, color);
     players.set(id, p);
@@ -888,7 +881,7 @@ const hostHooks = {
     sentTrail.clear(); // everyone gets full trails again
     net.broadcast({ t: 'roster', roster: rosterList() });
     netEvents.push(['j', p.name]);
-    toast(`👋 <b>${esc(p.name)}</b> دخل الغرفة`, 'good');
+    toast(t('on.joined', { name: `<b>${esc(p.name)}</b>` }), 'good');
     Sfx.respawn();
     roomBadge();
     return { id };
@@ -903,7 +896,7 @@ const hostHooks = {
     balanceBots();
     net && net.broadcast({ t: 'roster', roster: rosterList() });
     netEvents.push(['l', p.name]);
-    toast(`🚪 <b>${esc(p.name)}</b> غادر الغرفة`);
+    toast(t('on.left', { name: `<b>${esc(p.name)}</b>` }));
     roomBadge();
   },
   input: (id, msg) => {
@@ -938,6 +931,8 @@ function balanceBots() {
   while (bots.length < want) {
     const id = freeId();
     const bot = makeBot(id, id);
+    const used = new Set([...players.values()].map(p => p.name));
+    bot.name = botNames().find(n => !used.has(n)) || bot.name;
     bot.color = freeColor(null);
     bot.skin.body = { color: bot.color };
     players.set(id, bot);
@@ -958,8 +953,8 @@ function enterAsHost(session) {
   sentTrail.clear();
   roundOver = false;
   roomBadge();
-  if (!session.isPublic) toast(`🔒 غرفتك جاهزة! أرسل الكود <b>${session.code}</b> لأصدقائك`, 'gold', 6000);
-  else toast('🌍 أنشأت غرفة عامة — سيدخلها اللاعبون الآخرون تلقائياً', 'gold', 4000);
+  if (!session.isPublic) toast(t('on.roomReady', { code: `<b>${session.code}</b>` }), 'gold', 6000);
+  else toast(t('on.publicCreated'), 'gold', 4000);
 }
 
 function hostCheckWin() {
@@ -969,10 +964,10 @@ function hostCheckWin() {
   if (!winner) return;
   roundOver = true;
   netEvents.push(['w', winner.id]);
-  if (winner === human) endGame(true, `امتلكت ${CONFIG.WIN_PERCENT}% من الخريطة`);
+  if (winner === human) endGame(true, t('reason.goal', { p: CONFIG.WIN_PERCENT }));
   else {
-    toast(`🏆 <b>${esc(winner.name)}</b> فاز بالجولة!`, 'gold', 4000);
-    if (state === 'playing') endGame(false, `فاز ${winner.name} بالجولة`);
+    toast(t('on.winner', { name: `<b>${esc(winner.name)}</b>` }), 'gold', 4000);
+    if (state === 'playing') endGame(false, t('reason.won', { name: winner.name }));
   }
   setTimeout(hostNewRound, 6000);
 }
@@ -992,7 +987,7 @@ function hostNewRound() {
     t: 'reset', setup: { map: settings.map, world: settings.world, seed: world.seed },
     owner: rle(world.owner), roster: rosterList(),
   });
-  toast('🔔 جولة جديدة!', 'gold');
+  toast(t('on.newRound'), 'gold');
   Sfx.respawn();
 }
 
@@ -1047,16 +1042,16 @@ const clientHooks = {
       $('gameover').style.display = 'none';
       input.setTouchControlsVisible(true);
       state = 'playing';
-      toast('🔔 جولة جديدة!', 'gold');
+      toast(t('on.newRound'), 'gold');
       Sfx.respawn();
     } else if (msg.t === 'bye') {
-      toast('🚪 المضيف أغلق الغرفة', 'bad', 3500);
+      toast(t('on.hostClosed'), 'bad', 3500);
       showMenu();
     }
   },
   closed: () => {
     if (!net) return;
-    toast('📡 انقطع الاتصال بالغرفة', 'bad', 3500);
+    toast(t('on.lost'), 'bad', 3500);
     showMenu();
   },
 };
@@ -1102,7 +1097,7 @@ function enterAsClient({ session, welcome }) {
   players.set(human.id, human);
   botAI = new BotAIManager(new Map()); // the host runs the bots
   applySetup(welcome);
-  human.name = getProgress().name || 'لاعب';
+  human.name = getProgress().name || t('player');
   const me = welcome.roster.find(r => r.id === human.id);
   if (me) human.color = me.color;
   g = newGameStats();
@@ -1117,7 +1112,7 @@ function enterAsClient({ session, welcome }) {
   state = 'playing';
   startMusic();
   roomBadge();
-  toast(`🌐 دخلت الغرفة ${esc(session.roomLabel)}!`, 'good');
+  toast(t('on.entered', { room: esc(session.roomLabel) }), 'good');
 }
 
 function applySnapshot(m) {
@@ -1162,15 +1157,15 @@ function applyNetEvent(ev) {
     case 's': { const p = P(ev[1]); if (p) world.onShield(p); break; }
     case 'p': { const p = P(ev[1]); if (p) onPowerUp(p, { type: ev[2], x: ev[3], y: ev[4] }); break; }
     case 'e': onRoundEvent({ started: ev[1] }); break;
-    case 'j': if (ev[1] !== human.name) toast(`👋 <b>${esc(ev[1])}</b> دخل الغرفة`, 'good'); break;
-    case 'l': toast(`🚪 <b>${esc(ev[1])}</b> غادر الغرفة`); break;
+    case 'j': if (ev[1] !== human.name) toast(t('on.joined', { name: `<b>${esc(ev[1])}</b>` }), 'good'); break;
+    case 'l': toast(t('on.left', { name: `<b>${esc(ev[1])}</b>` })); break;
     case 'w': {
       roundOver = true;
       const w = P(ev[1]);
-      if (w === human) endGame(true, `امتلكت ${CONFIG.WIN_PERCENT}% من الخريطة`);
+      if (w === human) endGame(true, t('reason.goal', { p: CONFIG.WIN_PERCENT }));
       else {
-        toast(`🏆 <b>${esc(w ? w.name : '?')}</b> فاز بالجولة!`, 'gold', 4000);
-        if (state === 'playing') endGame(false, `فاز ${w ? w.name : ''} بالجولة`);
+        toast(t('on.winner', { name: `<b>${esc(w ? w.name : '?')}</b>` }), 'gold', 4000);
+        if (state === 'playing') endGame(false, t('reason.won', { name: w ? w.name : '' }));
       }
       break;
     }
@@ -1214,11 +1209,11 @@ function respawnOnline() {
 
 function showOnlinePause() {
   $('pause').innerHTML = `<div class="box">
-    <h2>🌐 ${isHost() ? 'أنت المضيف' : 'أونلاين'}</h2>
-    <p class="rank">اللعبة مستمرة للجميع — لا يمكن إيقافها مؤقتاً${isHost() ? '<br>⚠️ إذا غادرت أو أغلقت الصفحة تنتهي الغرفة للجميع' : ''}</p>
+    <h2>🌐 ${isHost() ? t('on.host') : t('on.online')}</h2>
+    <p class="rank">${t('on.running')}${isHost() ? `<br>${t('on.hostWarn')}` : ''}</p>
     <div class="btns">
-      <button class="btn-primary" data-act="online-resume">▶ متابعة</button>
-      <button class="btn-ghost" data-act="menu">🚪 مغادرة الغرفة</button>
+      <button class="btn-primary" data-act="online-resume">${t('pause.resume')}</button>
+      <button class="btn-ghost" data-act="menu">${t('on.leave')}</button>
     </div></div>`;
   $('pause').style.display = 'flex';
 }
@@ -1241,7 +1236,7 @@ function leaveOnline(silent) {
   botAI.init();
   for (const p of players.values()) { p.tx = undefined; p.effects = null; }
   roomBadge();
-  if (!silent) toast('🚪 غادرت الغرفة');
+  if (!silent) toast(t('on.youLeft'));
 }
 window.addEventListener('beforeunload', () => { if (net) net.close(); });
 
@@ -1409,14 +1404,14 @@ function updateHud() {
   let goal, bar;
   if (settings.mode === 'timed') {
     const top = [...players.values()].filter(p => p !== human).reduce((m, p) => Math.max(m, world.percent(p)), 0);
-    goal = pct >= top ? '👑 في الصدارة' : `الأول: ${top.toFixed(1)}%`;
+    goal = pct >= top ? t('hud.leading') : t('hud.first', { p: top.toFixed(1) });
     bar = top > 0 ? Math.min(100, (pct / Math.max(top, pct)) * 100) : 100;
   } else if (settings.mode === 'survival') {
     const left = [...players.values()].filter(p => p.isBot && p.alive).length;
-    goal = `💀 باقي ${left}`;
+    goal = t('hud.left', { n: left });
     bar = ((botCount - left) / botCount) * 100;
   } else {
-    goal = `الهدف ${CONFIG.WIN_PERCENT}%`;
+    goal = t('hud.goal', { p: CONFIG.WIN_PERCENT });
     bar = Math.min(100, (pct / CONFIG.WIN_PERCENT) * 100);
   }
   $('hud-goal').textContent = goal;
@@ -1474,9 +1469,9 @@ function gameLoop(now) {
     countdown -= dt;
     const after = Math.ceil(countdown);
     if (countdown <= 0) {
-      showCountdown('انطلق!');
+      showCountdown(t('go'));
       $('tip').classList.remove('show');
-      setTimeout(() => { if (lastCountShown === 'انطلق!') showCountdown(''); }, 700);
+      setTimeout(() => { if (lastCountShown === t('go')) showCountdown(''); }, 700);
       state = 'playing';
     } else if (after !== before) {
       showCountdown(String(after));
@@ -1508,17 +1503,17 @@ function gameLoop(now) {
 
     if (isHost()) hostCheckWin();
     else if (!human.alive) endGame(false, '');
-    else if (world.percent(human) >= CONFIG.WIN_PERCENT) endGame(true, `امتلكت ${CONFIG.WIN_PERCENT}% من الخريطة`);
+    else if (world.percent(human) >= CONFIG.WIN_PERCENT) endGame(true, t('reason.goal', { p: CONFIG.WIN_PERCENT }));
     else if (settings.mode === 'timed') {
       const before = Math.ceil(timeLeft);
       timeLeft -= dt;
       if (Math.ceil(timeLeft) !== before && timeLeft <= 10 && timeLeft > 0) Sfx.tick();
       if (timeLeft <= 0) {
         const leader = [...players.values()].sort((a, b) => b.area - a.area)[0];
-        endGame(leader === human, 'انتهى الوقت');
+        endGame(leader === human, t('reason.timeUp'));
       }
     } else if (settings.mode === 'survival') {
-      if (![...players.values()].some(p => p.isBot && p.alive)) endGame(true, 'آخر الناجين');
+      if (![...players.values()].some(p => p.isBot && p.alive)) endGame(true, t('reason.lastSurvivor'));
     }
   } else if (state === 'gameover' && !isClient()) {
     simulate(dt, false);
@@ -1552,6 +1547,7 @@ function gameLoop(now) {
   requestAnimationFrame(gameLoop);
 }
 
+applyLanguageTexts();
 showMenu();
 requestAnimationFrame(gameLoop);
 

@@ -13,42 +13,43 @@ import {
 } from '../meta/progress.js';
 import { toast } from '../fx/effects.js';
 import { WORLDS } from '../core/worlds.js';
+import { t, LANGS, getLang, setLang, skinName, skinDesc } from '../i18n/index.js';
 
-export const MODES = {
-  classic:  { icon: '👑', name: 'كلاسيكي', desc: 'امتلك 50% من الخريطة' },
-  timed:    { icon: '⏱️', name: 'سباق 3 دقائق', desc: 'أكبر مساحة عند نهاية الوقت' },
-  survival: { icon: '💀', name: 'البقاء', desc: 'لا عودة بعد الموت — كن الأخير' },
+const named = (obj, prefix, withDesc) => {
+  for (const [id, o] of Object.entries(obj)) {
+    Object.defineProperty(o, 'name', { get: () => t(`${prefix}.${id}`) });
+    if (withDesc) Object.defineProperty(o, 'desc', { get: () => t(`${prefix}.${id}.desc`) });
+  }
+  return obj;
 };
-export const MAPS = {
-  square:    { icon: '⬛', name: 'مربعة' },
-  circle:    { icon: '⚪', name: 'دائرية' },
-  obstacles: { icon: '🧱', name: 'عوائق' },
-};
-export const DIFFS = {
-  easy:   { icon: '🙂', name: 'سهل' },
-  normal: { icon: '😐', name: 'متوسط' },
-  hard:   { icon: '😈', name: 'صعب' },
-};
+export const MODES = named({ classic: { icon: '👑' }, timed: { icon: '⏱️' }, survival: { icon: '💀' } }, 'mode', true);
+export const MAPS = named({ square: { icon: '⬛' }, circle: { icon: '⚪' }, obstacles: { icon: '🧱' } }, 'map');
+export const DIFFS = named({ easy: { icon: '🙂' }, normal: { icon: '😐' }, hard: { icon: '😈' } }, 'diff');
 
-const CAT_NAMES = { body: '🎨 اللون', pattern: '🔷 النقش', eyes: '👀 العيون', trail: '〰️ الخط', death: '💥 الموت', bundles: '🎁 الحزم' };
+const catName = (c) => t(`cat.${c}`);
 const DEATH_ICONS = { fade: '🌫️', explode: '💥', shatter: '💎', ghost: '👻' };
 const COND_TEXT = {
-  area: (v) => `احتل ${v} خلية (إجمالي)`,
-  kills: (v) => `${v} قتلة (إجمالي)`,
-  games: (v) => `العب ${v} جولة`,
-  win: (v) => `فز ${v} مرات`,
-  wins: (v) => `فز ${v} مرات`,
-  time: (v) => `العب ${Math.round(v / 60)} دقيقة`,
-  deaths: (v) => `${v} موتة`,
+  area: (v) => t('cond.area', { v }),
+  kills: (v) => t('cond.kills', { v }),
+  games: (v) => t('cond.games', { v }),
+  win: (v) => t('cond.wins', { v }),
+  wins: (v) => t('cond.wins', { v }),
+  time: (v) => t('cond.time', { v: Math.round(v / 60) }),
+  deaths: (v) => t('cond.deaths', { v }),
 };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const opts = (values) => Object.fromEntries(values.map(([id, icon]) => {
+  const o = { icon };
+  Object.defineProperty(o, 'name', { get: () => t(`opt.${id}`) });
+  return [id, o];
+}));
 const SETTING_CHOICES = {
-  joySide: { left: { icon: '⬅️', name: 'يسار' }, right: { icon: '➡️', name: 'يمين' } },
-  joySize: { small: { icon: '🔹', name: 'صغير' }, normal: { icon: '🔷', name: 'عادي' }, large: { icon: '🔵', name: 'كبير' } },
-  quality: { high: { icon: '✨', name: 'عالية' }, low: { icon: '🔋', name: 'موفّرة' } },
-  tips: { on: { icon: '💡', name: 'تشغيل' }, off: { icon: '🚫', name: 'إيقاف' } },
+  joySide: opts([['left', '⬅️'], ['right', '➡️']]),
+  joySize: opts([['small', '🔹'], ['normal', '🔷'], ['large', '🔵']]),
+  quality: opts([['high', '✨'], ['low', '🔋']]),
+  tips: opts([['on', '💡'], ['off', '🚫']]),
 };
 
 export function createMenu({
@@ -67,7 +68,7 @@ export function createMenu({
     return `
       <div class="menu-header">
         <div class="logo">🏰 <b>King Territory</b></div>
-        <div class="level-box" title="الخبرة">
+        <div class="level-box" title="${t('xpTitle')}">
           <span class="lvl">⭐ ${pr.level}</span>
           <div class="xpbar"><i style="width:${pct}%"></i></div>
           <small>${pr.xp}/${need} XP</small>
@@ -75,7 +76,7 @@ export function createMenu({
         <div class="coins-box">💰 <b>${SkinManager.getCoins()}</b></div>
       </div>
       <nav class="menu-tabs">
-        ${[['play', '🎮 العب'], ['online', '🌐 أونلاين'], ['shop', '🛒 المتجر'], ['achievements', '🏅 الإنجازات'], ['stats', '📊 الإحصائيات'], ['settings', '⚙️ الإعدادات']]
+        ${['play', 'online', 'shop', 'achievements', 'stats', 'settings'].map(id => [id, t(`tab.${id}`)])
           .map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}">${label}</button>`).join('')}
       </nav>`;
   }
@@ -90,7 +91,7 @@ export function createMenu({
     return `<div class="choices worlds" data-setting="world">${Object.entries(WORLDS).map(([id, w]) => {
       const locked = lvl < w.unlock;
       return `<button data-value="${id}" class="${current === id ? 'active' : ''} ${locked ? 'locked' : ''}"
-        ${locked ? `data-locked="${w.unlock}"` : ''} title="${esc(w.desc)}">${locked ? '🔒' : w.icon} ${w.name}${locked ? `<small>مستوى ${w.unlock}</small>` : ''}</button>`;
+        ${locked ? `data-locked="${w.unlock}"` : ''} title="${esc(w.desc)}">${locked ? '🔒' : w.icon} ${w.name}${locked ? `<small>${t('play.levelN', { n: w.unlock })}</small>` : ''}</button>`;
     }).join('')}</div>`;
   }
 
@@ -99,41 +100,41 @@ export function createMenu({
   let busy = '';
 
   function onlineTab() {
-    if (!online) return '<p class="center">اللعب الجماعي غير متاح</p>';
-    const list = rooms === null ? '<p class="hint center">اضغط «تحديث» لرؤية الغرف المفتوحة</p>'
-      : rooms.length === 0 ? '<p class="hint center">لا توجد غرف مفتوحة الآن — أنشئ واحدة أو العب سريعاً</p>'
+    if (!online) return `<p class="center">${t('on.unavailable')}</p>`;
+    const list = rooms === null ? `<p class="hint center">${t('on.roomsHint')}</p>`
+      : rooms.length === 0 ? `<p class="hint center">${t('on.noRooms')}</p>`
       : rooms.map(r => `<div class="room">
-          <span>${(WORLDS[r.world] || WORLDS.classic).icon} <b>${esc(r.hostName || 'غرفة')}</b> <small class="muted">غرفة #${r.slot}</small></span>
+          <span>${(WORLDS[r.world] || WORLDS.classic).icon} <b>${esc(r.hostName || t('on.room'))}</b> <small class="muted">${t('on.roomN', { n: r.slot })}</small></span>
           <span class="muted">👥 ${r.players}/${r.max}</span>
-          <button class="btn-small ${r.players < r.max ? 'buy' : 'cant'}" data-slot="${r.slot}" ${r.players >= r.max ? 'disabled' : ''}>دخول</button>
+          <button class="btn-small ${r.players < r.max ? 'buy' : 'cant'}" data-slot="${r.slot}" ${r.players >= r.max ? 'disabled' : ''}>${t('on.join')}</button>
         </div>`).join('');
     return `<div class="online-grid">
       <div class="card">
-        <h4>⚡ لعب سريع</h4>
-        <p class="hint">يدخلك أول غرفة مفتوحة فيها مكان، وإن لم توجد ينشئ لك غرفة عامة يدخلها الآخرون</p>
-        <button id="quick-play" class="btn-primary btn-play" ${busy ? 'disabled' : ''}>${busy === 'quick' ? '⏳ أبحث عن غرفة...' : '⚡ العب الآن'}</button>
+        <h4>${t('on.quick')}</h4>
+        <p class="hint">${t('on.quickHint')}</p>
+        <button id="quick-play" class="btn-primary btn-play" ${busy ? 'disabled' : ''}>${busy === 'quick' ? t('on.searching') : t('on.playNow')}</button>
       </div>
       <div class="card">
-        <h4>🔒 غرفة خاصة مع أصدقائك</h4>
-        <button id="create-room" class="btn-ghost" ${busy ? 'disabled' : ''}>${busy === 'create' ? '⏳ جاري الإنشاء...' : '➕ أنشئ غرفة واحصل على كود'}</button>
+        <h4>${t('on.private')}</h4>
+        <button id="create-room" class="btn-ghost" ${busy ? 'disabled' : ''}>${busy === 'create' ? t('on.creating') : t('on.create')}</button>
         <div class="join-row">
-          <input id="room-code" maxlength="5" placeholder="الكود" autocomplete="off" dir="ltr">
-          <button id="join-code" class="btn-ghost" ${busy ? 'disabled' : ''}>${busy === 'join' ? '⏳' : 'دخول'}</button>
+          <input id="room-code" maxlength="5" placeholder="${t('on.code')}" autocomplete="off" dir="ltr">
+          <button id="join-code" class="btn-ghost" ${busy ? 'disabled' : ''}>${busy === 'join' ? '⏳' : t('on.join')}</button>
         </div>
       </div>
       <div class="card rooms-card">
-        <h4>🌍 الغرف المفتوحة <button id="refresh-rooms" class="btn-small">${roomsLoading ? '⏳' : '🔄 تحديث'}</button></h4>
+        <h4>${t('on.rooms')} <button id="refresh-rooms" class="btn-small">${roomsLoading ? '⏳' : t('on.refresh')}</button></h4>
         ${list}
       </div>
     </div>
-    <p class="hint center">العالم والخريطة يختارهما من ينشئ الغرفة (من تبويب «العب») · حتى 6 لاعبين + بوتات</p>`;
+    <p class="hint center">${t('on.footer')}</p>`;
   }
 
   async function refreshRooms() {
     if (!online || roomsLoading) return;
     roomsLoading = true;
     render();
-    try { rooms = await online.listRooms(); } catch { rooms = []; toast('⚠️ تعذّر الاتصال بخادم الغرف', 'bad'); }
+    try { rooms = await online.listRooms(); } catch { rooms = []; toast(t('on.listError'), 'bad'); }
     roomsLoading = false;
     if (tab === 'online') render();
   }
@@ -156,31 +157,31 @@ export function createMenu({
       <div class="play-grid">
         <div class="card hero">
           <canvas class="preview big" data-preview="hero" width="140" height="140"></canvas>
-          <label class="name-label">اسمك
-            <input id="player-name" maxlength="14" placeholder="أنت" value="${esc(pr.name)}" autocomplete="off">
+          <label class="name-label">${t('play.yourName')}
+            <input id="player-name" maxlength="14" placeholder="${t('you')}" value="${esc(pr.name)}" autocomplete="off">
           </label>
-          <div class="best">🏆 أفضل نتيجة: <b>${pr.best.percent.toFixed(1)}%</b> · ⚔️ أكثر قتلات: <b>${pr.best.kills}</b></div>
+          <div class="best">${t('play.best', { p: `<b>${pr.best.percent.toFixed(1)}</b>`, k: `<b>${pr.best.kills}</b>` })}</div>
         </div>
         <div class="card options">
-          <h4>الوضع</h4>${choiceRow('mode', MODES, s.mode)}
+          <h4>${t('play.mode')}</h4>${choiceRow('mode', MODES, s.mode)}
           <p class="hint">${MODES[s.mode].desc}</p>
-          <h4>العالم</h4>${worldRow(s.world || 'classic')}
+          <h4>${t('play.world')}</h4>${worldRow(s.world || 'classic')}
           <p class="hint">${(WORLDS[s.world] || WORLDS.classic).desc}</p>
-          <h4>الخريطة</h4>${choiceRow('map', MAPS, s.map)}
-          <h4>صعوبة البوتات</h4>${choiceRow('difficulty', DIFFS, s.difficulty)}
-          <button id="play-btn" class="btn-primary btn-play">▶ العب</button>
+          <h4>${t('play.map')}</h4>${choiceRow('map', MAPS, s.map)}
+          <h4>${t('play.difficulty')}</h4>${choiceRow('difficulty', DIFFS, s.difficulty)}
+          <button id="play-btn" class="btn-primary btn-play">${t('play.play')}</button>
         </div>
         <div class="card side">
           <div class="daily ${daily ? 'ready' : ''}">
-            <h4>🎁 المكافأة اليومية</h4>
+            <h4>${t('daily.title')}</h4>
             ${daily
-              ? `<p>اليوم ${daily.day} من 7</p><button id="claim-daily" class="btn-gold">استلم ${daily.amount} 💰</button>`
-              : '<p>استلمتها اليوم ✓ — عد غداً!</p>'}
+              ? `<p>${t('daily.day', { d: daily.day })}</p><button id="claim-daily" class="btn-gold">${t('daily.claim', { n: daily.amount })}</button>`
+              : `<p>${t('daily.claimed')}</p>`}
           </div>
           <div class="challenge ${ch.done ? 'done' : ''}">
-            <h4>🎯 تحدي اليوم</h4>
+            <h4>${t('challenge.title')}</h4>
             <p>${ch.text}</p>
-            <small>${ch.done ? '✅ أُنجز!' : `المكافأة: ${CHALLENGE_REWARD.coins} 💰 + ${CHALLENGE_REWARD.xp} XP`}</small>
+            <small>${ch.done ? t('challenge.done') : t('challenge.reward', { c: CHALLENGE_REWARD.coins, x: CHALLENGE_REWARD.xp })}</small>
           </div>
           <div class="tools">${extraButtons.map(b => `<button data-tool="${b.id}">${b.label()}</button>`).join('')}</div>
         </div>
@@ -190,10 +191,10 @@ export function createMenu({
   function skinStatus(skin) {
     const owned = SkinManager.isUnlocked(skin.id);
     const equipped = SkinManager.getEquipped(skin.category).id === skin.id;
-    if (equipped) return '<span class="tag on">✓ مجهّز</span>';
-    if (owned) return `<button class="btn-small" data-equip="${skin.id}">تجهيز</button>`;
+    if (equipped) return `<span class="tag on">${t('shop.equipped')}</span>`;
+    if (owned) return `<button class="btn-small" data-equip="${skin.id}">${t('shop.equip')}</button>`;
     const cond = skinsData.unlockConditions[skin.id];
-    const condTxt = cond && COND_TEXT[cond.type] ? `<small class="cond">🔓 أو: ${COND_TEXT[cond.type](cond.value)}</small>` : '';
+    const condTxt = cond && COND_TEXT[cond.type] ? `<small class="cond">${t('shop.or', { c: COND_TEXT[cond.type](cond.value) })}</small>` : '';
     const afford = SkinManager.getCoins() >= skin.price;
     return `<button class="btn-small ${afford ? 'buy' : 'cant'}" data-buy="${skin.id}">${skin.price} 💰</button>${condTxt}`;
   }
@@ -204,15 +205,15 @@ export function createMenu({
     if (shopCat === 'bundles') {
       body = SkinManager.getBundles().map(b => {
         const price = SkinManager.getBundlePrice(b.id);
-        const names = b.skins.map(id => SkinManager.getSkin(id)?.name).filter(Boolean).join('، ');
+        const names = b.skins.map(id => skinName(SkinManager.getSkin(id))).filter(Boolean).join(getLang() === 'ar' ? '، ' : ', ');
         return `<div class="skin-card bundle">
           <div class="bundle-icon">🎁</div>
-          <b>${esc(b.name)}</b><small>${esc(b.description || '')}</small>
+          <b>${esc(skinName(b))}</b><small>${esc(skinDesc(b))}</small>
           <small class="muted">${esc(names)}</small>
-          <small class="tag">خصم ${Math.round(b.discount * 100)}%</small>
+          <small class="tag">${t('shop.discount', { n: Math.round(b.discount * 100) })}</small>
           ${price > 0
             ? `<button class="btn-small ${SkinManager.getCoins() >= price ? 'buy' : 'cant'}" data-bundle="${b.id}">${price} 💰</button>`
-            : '<span class="tag on">✓ تملكها كلها</span>'}
+            : `<span class="tag on">${t('shop.ownAll')}</span>`}
         </div>`;
       }).join('');
     } else {
@@ -221,19 +222,19 @@ export function createMenu({
           ${shopCat === 'death'
             ? `<div class="death-icon">${DEATH_ICONS[skin.data.type] || '💫'}</div>`
             : `<canvas class="preview" data-preview="${skin.id}" width="84" height="84"></canvas>`}
-          <b>${esc(skin.name)}</b>
-          <small class="muted">${esc(skin.description || '')}</small>
+          <b>${esc(skinName(skin))}</b>
+          <small class="muted">${esc(skinDesc(skin))}</small>
           ${skinStatus(skin)}
         </div>`).join('');
     }
     return `
-      <div class="shop-cats">${cats.map(c => `<button data-cat="${c}" class="${shopCat === c ? 'active' : ''}">${CAT_NAMES[c] || c}</button>`).join('')}</div>
+      <div class="shop-cats">${cats.map(c => `<button data-cat="${c}" class="${shopCat === c ? 'active' : ''}">${catName(c)}</button>`).join('')}</div>
       <div class="skin-grid">${body}</div>`;
   }
 
   function achievementsTab() {
     const done = ACHIEVEMENTS.filter(a => isAchieved(a.id)).length;
-    return `<p class="center">أنجزت <b>${done}</b> من ${ACHIEVEMENTS.length}</p>
+    return `<p class="center">${t('ach.count', { n: `<b>${done}</b>`, t: ACHIEVEMENTS.length })}</p>
       <div class="ach-grid">${ACHIEVEMENTS.map(a => `
         <div class="ach ${isAchieved(a.id) ? 'got' : ''}">
           <div class="ach-icon">${a.icon}</div>
@@ -246,11 +247,11 @@ export function createMenu({
     const s = SkinManager.getStats();
     const pr = getProgress();
     const rows = [
-      ['🎮 الجولات', s.totalGames], ['🏆 الانتصارات', s.totalWins], ['⚔️ القتلات', s.totalKills],
-      ['💀 الموت', s.totalDeaths], ['🗺️ مساحة محتلة', `${s.totalArea} خلية`],
-      ['⏱️ وقت اللعب', `${Math.round(s.totalTime / 60)} دقيقة`], ['✨ قوى ملتقطة', pr.totals.powerups],
-      ['🏁 عمليات استيلاء', pr.totals.captures], ['📈 أفضل نسبة', `${pr.best.percent.toFixed(1)}%`],
-      ['⭐ المستوى', pr.level],
+      [t('stats.games'), s.totalGames], [t('stats.wins'), s.totalWins], [t('stats.kills'), s.totalKills],
+      [t('stats.deaths'), s.totalDeaths], [t('stats.area'), t('stats.cells', { n: s.totalArea })],
+      [t('stats.time'), t('stats.minutes', { n: Math.round(s.totalTime / 60) })], [t('stats.powerups'), pr.totals.powerups],
+      [t('stats.captures'), pr.totals.captures], [t('stats.best'), `${pr.best.percent.toFixed(1)}%`],
+      [t('stats.level'), pr.level],
     ];
     return `<div class="stats-grid">${rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
   }
@@ -263,30 +264,36 @@ export function createMenu({
         <input type="range" min="0" max="100" step="5" data-range="${key}" value="${s[key] ?? 60}">
         <b data-range-value="${key}">${s[key] ?? 60}%</b>
       </label>`;
+    const langRow = `<div class="choices langs">${Object.entries(LANGS).map(([code, l]) =>
+      `<button data-lang="${code}" class="${getLang() === code ? 'active' : ''}">${l.name}</button>`).join('')}</div>`;
     return `<div class="settings">
       <div class="card">
-        <h4>🔊 الصوت</h4>
-        ${slider('sfx', 'المؤثرات')}
-        ${slider('music', 'الموسيقى')}
+        <h4>${t('language')}</h4>
+        ${langRow}
       </div>
       <div class="card">
-        <h4>🕹️ أدوات التحكم (للجوال)</h4>
-        <p class="hint">مكان عصا التحكم — اختر «يمين» إذا كنت تلعب بيدك اليسرى</p>
+        <h4>${t('set.sound')}</h4>
+        ${slider('sfx', t('set.sfx'))}
+        ${slider('music', t('set.music'))}
+      </div>
+      <div class="card">
+        <h4>${t('set.controls')}</h4>
+        <p class="hint">${t('set.joyHint')}</p>
         ${choiceRow('joySide', SETTING_CHOICES.joySide, s.joySide || 'left')}
-        <p class="hint">الحجم</p>
+        <p class="hint">${t('set.size')}</p>
         ${choiceRow('joySize', SETTING_CHOICES.joySize, s.joySize || 'normal')}
       </div>
       <div class="card">
-        <h4>🎨 جودة الرسوم</h4>
-        <p class="hint">«موفّرة» أسرع على الجوالات الضعيفة وتوفّر البطارية</p>
+        <h4>${t('set.quality')}</h4>
+        <p class="hint">${t('set.qualityHint')}</p>
         ${choiceRow('quality', SETTING_CHOICES.quality, s.quality || 'high')}
-        <h4>💡 نصائح قبل كل جولة</h4>
+        <h4>${t('set.tips')}</h4>
         ${choiceRow('tips', SETTING_CHOICES.tips, tips)}
       </div>
       <div class="card">
-        <h4>🎓 الدرس التعليمي</h4>
-        <p class="hint">تعلّم أساسيات اللعب خطوة بخطوة</p>
-        <button id="replay-tutorial" class="btn-ghost">🎓 ابدأ الدرس</button>
+        <h4>${t('set.tutorial')}</h4>
+        <p class="hint">${t('set.tutorialHint')}</p>
+        <button id="replay-tutorial" class="btn-ghost">${t('set.tutorialStart')}</button>
       </div>
     </div>`;
   }
@@ -343,67 +350,68 @@ export function createMenu({
 
   // ───────────── events ─────────────
   root.addEventListener('click', (e) => {
-    const t = e.target.closest('button');
-    if (!t) return;
+    const btn = e.target.closest('button');
+    if (!btn) return;
     Sfx.init();
-    if (t.dataset.tab) {
-      tab = t.dataset.tab; Sfx.click(); render();
+    if (btn.dataset.lang) { setLang(btn.dataset.lang); Sfx.click(); render(); return; }
+    if (btn.dataset.tab) {
+      tab = btn.dataset.tab; Sfx.click(); render();
       if (tab === 'online' && rooms === null) refreshRooms();
       return;
     }
-    if (t.dataset.locked) { Sfx.error(); toast(`🔒 يُفتح هذا العالم في المستوى ${t.dataset.locked}`, 'bad'); return; }
-    if (t.id === 'refresh-rooms') { refreshRooms(); return; }
-    if (t.id === 'quick-play') { run('quick', () => online.quickPlay()); return; }
-    if (t.id === 'create-room') { run('create', () => online.createRoom(false)); return; }
-    if (t.id === 'join-code') {
+    if (btn.dataset.locked) { Sfx.error(); toast(t('play.worldLocked', { n: btn.dataset.locked }), 'bad'); return; }
+    if (btn.id === 'refresh-rooms') { refreshRooms(); return; }
+    if (btn.id === 'quick-play') { run('quick', () => online.quickPlay()); return; }
+    if (btn.id === 'create-room') { run('create', () => online.createRoom(false)); return; }
+    if (btn.id === 'join-code') {
       const code = root.querySelector('#room-code')?.value || '';
-      if (code.trim().length < 5) { toast('اكتب كود الغرفة (5 أحرف)', 'bad'); return; }
+      if (code.trim().length < 5) { toast(t('on.enterCode'), 'bad'); return; }
       run('join', () => online.joinCode(code));
       return;
     }
-    if (t.dataset.slot) { run('join', () => online.joinSlot(Number(t.dataset.slot))); return; }
-    if (t.dataset.cat) { shopCat = t.dataset.cat; Sfx.click(); render(); return; }
-    if (t.parentElement && t.parentElement.dataset.setting) {
-      setSetting(t.parentElement.dataset.setting, t.dataset.value);
+    if (btn.dataset.slot) { run('join', () => online.joinSlot(Number(btn.dataset.slot))); return; }
+    if (btn.dataset.cat) { shopCat = btn.dataset.cat; Sfx.click(); render(); return; }
+    if (btn.parentElement && btn.parentElement.dataset.setting) {
+      setSetting(btn.parentElement.dataset.setting, btn.dataset.value);
       onSettingsChange(getProgress().settings);
       Sfx.click();
       render();
       return;
     }
-    if (t.dataset.equip) { SkinManager.equipSkin(t.dataset.equip); Sfx.click(); render(); return; }
-    if (t.dataset.buy) {
-      if (SkinManager.buySkin(t.dataset.buy)) {
-        SkinManager.equipSkin(t.dataset.buy);
+    if (btn.dataset.equip) { SkinManager.equipSkin(btn.dataset.equip); Sfx.click(); render(); return; }
+    if (btn.dataset.buy) {
+      if (SkinManager.buySkin(btn.dataset.buy)) {
+        SkinManager.equipSkin(btn.dataset.buy);
         Sfx.buy();
-        toast(`🛍️ اشتريت <b>${esc(SkinManager.getSkin(t.dataset.buy).name)}</b>`, 'good');
-      } else { Sfx.error(); toast('💰 عملاتك لا تكفي', 'bad'); }
+        toast(t('shop.bought', { name: `<b>${esc(skinName(SkinManager.getSkin(btn.dataset.buy)))}</b>` }), 'good');
+      } else { Sfx.error(); toast(t('shop.noCoins'), 'bad'); }
       render();
       return;
     }
-    if (t.dataset.bundle) {
-      if (SkinManager.buyBundle(t.dataset.bundle)) { Sfx.buy(); toast('🎁 اشتريت الحزمة!', 'good'); }
-      else { Sfx.error(); toast('💰 عملاتك لا تكفي', 'bad'); }
+    if (btn.dataset.bundle) {
+      if (SkinManager.buyBundle(btn.dataset.bundle)) { Sfx.buy(); toast(t('shop.bundleBought'), 'good'); }
+      else { Sfx.error(); toast(t('shop.noCoins'), 'bad'); }
       render();
       return;
     }
-    if (t.dataset.tool) {
-      const b = extraButtons.find(x => x.id === t.dataset.tool);
+    if (btn.dataset.tool) {
+      const b = extraButtons.find(x => x.id === btn.dataset.tool);
       if (b) { b.action(); render(); }
       return;
     }
-    if (t.id === 'claim-daily') {
+    if (btn.id === 'claim-daily') {
       const r = claimDaily();
-      if (r) { Sfx.coin(); toast(`🎁 +${r.amount} 💰 — اليوم ${r.day}`, 'good'); }
+      if (r) { Sfx.coin(); toast(t('daily.toast', { n: r.amount, d: r.day }), 'good'); }
       render();
       return;
     }
-    if (t.id === 'replay-tutorial') {
+    if (btn.id === 'replay-tutorial') {
       Sfx.click();
       hide();
       onTutorial();
       return;
     }
-    if (t.id === 'play-btn') {
+    if (btn.id === 'play-btn') {
       const input = root.querySelector('#player-name');
       if (input) setName(input.value);
       Sfx.click();

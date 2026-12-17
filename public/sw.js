@@ -1,5 +1,5 @@
 // King Territory service worker — يجعل اللعبة تعمل بدون إنترنت
-const CACHE = 'king-territory-v3';
+const CACHE = 'king-territory-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

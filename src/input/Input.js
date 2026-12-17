@@ -4,6 +4,7 @@
  * يدعم RTL، مناطق آمنة، ومنع التمرير غير المرغوب
  */
 
+import { t } from '../i18n/index.js';
 import { CONFIG } from '../core/config.js';
 
 /** @type {HTMLCanvasElement|null} */
@@ -342,7 +343,7 @@ export class InputManager {
   setupCaptureButton() {
     captureBtn = document.createElement('button');
     captureBtn.id = 'capture-btn';
-    captureBtn.textContent = 'استيلاء';
+    captureBtn.textContent = t('capture');
     captureBtn.style.cssText = `
       position: fixed;
       right: 20px;
@@ -488,6 +489,11 @@ export class InputManager {
    * إظهار/إخفاء عناصر التحكم باللمس
    * @param {boolean} show
    */
+  /** re-label after a language change */
+  relabel() {
+    if (captureBtn) captureBtn.textContent = t('capture');
+  }
+
   setTouchControlsVisible(show) {
     if (joystickContainer) joystickContainer.style.display = show ? 'block' : 'none';
     if (captureBtn) captureBtn.style.display = show ? 'flex' : 'none';

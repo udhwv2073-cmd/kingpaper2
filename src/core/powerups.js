@@ -5,14 +5,17 @@
  */
 
 import { world, effects } from './rules.js';
+import { t } from '../i18n/index.js';
 
 export const POWERUPS = {
-  speed:  { icon: '⚡', name: 'سرعة',     color: '#FACC15', duration: 5 },
-  shield: { icon: '🛡️', name: 'درع',      color: '#38BDF8', duration: 0 },
-  ghost:  { icon: '👻', name: 'شبح',      color: '#C4B5FD', duration: 5 },
-  magnet: { icon: '🧲', name: 'مغناطيس',  color: '#F87171', duration: 8 },
-  coin:   { icon: '💰', name: 'عملة',     color: '#F59E0B', duration: 0 },
+  speed:  { icon: '⚡', color: '#FACC15', duration: 5 },
+  shield: { icon: '🛡️', color: '#38BDF8', duration: 0 },
+  ghost:  { icon: '👻', color: '#C4B5FD', duration: 5 },
+  magnet: { icon: '🧲', color: '#F87171', duration: 8 },
+  coin:   { icon: '💰', color: '#F59E0B', duration: 0 },
 };
+
+for (const [id, d] of Object.entries(POWERUPS)) Object.defineProperty(d, 'name', { get: () => t(`pu.${id}`) });
 
 const MAX_POWERUPS = 6;
 const MAX_COINS = 14;

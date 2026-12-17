@@ -5,9 +5,9 @@
 **لعبة .io بأسلوب Paper.io 2 — احتلال مناطق، قطع آثار، ذكاء اصطناعي، ونظام جلود غني**
 
 [![Deploy](https://github.com/udhwv2073-cmd/kingpaper2/actions/workflows/deploy.yml/badge.svg)](https://github.com/udhwv2073-cmd/kingpaper2/actions/workflows/deploy.yml)
-[![Tests](https://img.shields.io/badge/tests-27%2F27%20passing-blue)](https://github.com/udhwv2073-cmd/kingpaper2/tree/main/tests)
+[![Tests](https://img.shields.io/badge/tests-31%2F31%20passing-blue)](https://github.com/udhwv2073-cmd/kingpaper2/tree/main/tests)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.7.0-orange)](https://github.com/udhwv2073-cmd/kingpaper2/releases)
+[![Version](https://img.shields.io/badge/version-0.8.0-orange)](https://github.com/udhwv2073-cmd/kingpaper2/releases)
 
 ## 🎮 [العب الآن ← udhwv2073-cmd.github.io/kingpaper2](https://udhwv2073-cmd.github.io/kingpaper2/)
 
@@ -23,6 +23,7 @@
 
 | ميزة | وصف |
 |--------|------|
+| 🌍 **6 لغات** | العربية · English · Deutsch · Français · Español · Türkçe — تُختار لغة المتصفح تلقائياً، والاتجاه (يمين/يسار) يتغير معها |
 | 🌐 **لعب جماعي أونلاين** | ⚡ لعب سريع يدخلك أول غرفة مفتوحة، 🌍 قائمة الغرف المفتوحة، 🔒 غرفة خاصة بكود — حتى 6 لاعبين + بوتات |
 | 🌍 **6 عوالم** | 🏰 المملكة · 🌳 الغابة (أشجار) · ❄️ الجليد (أرض زلقة) · 🏜️ الصحراء (عواصف) · 🌌 الفضاء (أسرع + قوى أكثر) · 🌋 البركان (برك حمم) |
 | 🎲 **أحداث الجولة** | 🌪️ عاصفة · ⚡ جنون السرعة · 💰 مطر العملات · 🌟 الساعة الذهبية |
@@ -104,6 +105,7 @@ src/
 ├── render/minimap.js
 ├── ui/menu.js      # القائمة الرئيسية والمتجر وتبويب الأونلاين
 ├── net/online.js   # اللعب الجماعي (غرف، لعب سريع، اتصال مباشر)
+├── i18n/           # اللغات: strings.js (كل النصوص) + index.js (الترجمة والاتجاه)
 ├── core/worlds.js  # العوالم الستة ومزاياها
 ├── core/events.js  # أحداث الجولة
 └── main.js         # حلقة اللعبة، تهيئة
@@ -115,7 +117,7 @@ src/
 - **اختبارات**: Vitest 5 — 27 اختبار وحدة (القواعد، الخرائط، القوى الخاصة، العوالم، الأحداث)
 - **أونلاين**: PeerJS (WebRTC) — بدون خادم خاص
 - **أداء**: رسم الخلايا الظاهرة فقط، Uint8Array للذاكرة
-- **دعم**: RTL عربي كامل، متجاوب موبايل/ديسكتوب
+- **دعم**: 6 لغات (RTL للعربية و LTR للباقي)، متجاوب موبايل/ديسكتوب
 
 ---
 
@@ -155,12 +157,13 @@ npm test
 
 ```
 tests/rules.test.js        (5)  احتلال، تصادم ذاتي، قطع آثار، تصادم وجهي، عبور الخلايا
+tests/i18n.test.js         (4)  كل نص موجود بكل اللغات، والمتغيرات متطابقة
 tests/worlds.test.js       (7)  العوالم بنفس الخريطة لنفس البذرة، الجليد والفضاء، أحداث الجولة
 tests/features.test.js     (8)  الخرائط والجدران، الدرع، الشبح، السرعة، التقاط القوى
 tests/regressions.test.js  (7)  منع الانهيار، أرض البداية، عدم مسح أراضي الآخرين،
                                 تطابق العدّاد، القتل، أول حركة، الإقصاء عند فقد الأرض
 
-Tests  27 passed (27)
+Tests  31 passed (31)
 ```
 
 تُشغَّل الاختبارات تلقائياً قبل كل نشر — إذا فشل اختبار لا تُنشر النسخة.
@@ -182,6 +185,12 @@ npm run build
 - **اللعب السريع** يبحث في 10 غرف عامة: يدخل أول غرفة فيها مكان، وإن لم يجد ينشئ غرفة عامة جديدة يدخلها غيره.
 - ⚠️ إذا أغلق المضيف الصفحة أو صغّرها تتوقف الغرفة للجميع.
 - للتجربة محلياً بدون إنترنت: `npx peerjs --port 9000 --host 127.0.0.1` ثم افتح اللعبة بـ `?peerhost=127.0.0.1&peerport=9000`.
+
+### 🌍 إضافة لغة أو تعديل ترجمة
+
+- كل النصوص في ملف واحد: [`src/i18n/strings.js`](src/i18n/strings.js) — كل سطر فيه النص بالعربية ثم English ثم Deutsch ثم Français ثم Español ثم Türkçe.
+- لإضافة لغة جديدة: أضفها إلى `LANGS` في [`src/i18n/index.js`](src/i18n/index.js)، ثم أضف عموداً لكل سطر (أي عمود ناقص يظهر بالإنجليزية).
+- الاختبار `npm test` يتأكد أن كل نص موجود بكل اللغات.
 
 ### 🕹️ رفع اللعبة على موقعك
 
