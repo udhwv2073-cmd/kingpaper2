@@ -860,14 +860,14 @@ export class BotAI {
   handleRespawn() {
     if (!CONFIG.RESPAWN_BOTS) return;
     
-    // إعادة تعيين بعد التأخير (يُحسب الموت مرة واحدة فقط)
-    if (!this.respawnTimeout) {
-      this.deaths++;
-      this.respawnTimeout = setTimeout(() => {
-        this.respawn();
-        this.respawnTimeout = null;
-      }, this.cfg.RESPAWN_DELAY);
-    }
+    // منع جدولة متعددة - إذا يوجد timeout نشط، لا تفعل شيئاً
+    if (this.respawnTimeout) return;
+    
+    this.deaths++;
+    this.respawnTimeout = setTimeout(() => {
+      this.respawn();
+      this.respawnTimeout = null;
+    }, this.cfg.RESPAWN_DELAY);
   }
 
   /**

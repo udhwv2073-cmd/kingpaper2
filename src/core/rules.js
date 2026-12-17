@@ -69,6 +69,11 @@ export function kill(victim, killer, reason) {
     return;
   }
   victim.alive = false;
+  // تنظيف trailOrder عند الموت
+  for (const idx of victim.trailCells) {
+    world.trail[idx] = 0;
+    world.trailOrder[idx] = 0;
+  }
   clearTrail(victim);
   clearTerritory(victim);
   if (killer && killer !== victim) killer.kills++;
