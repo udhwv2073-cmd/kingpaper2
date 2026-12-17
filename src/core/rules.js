@@ -39,7 +39,10 @@ function clearOwnedCells(p) {
 function kill(victim, killer, reason) {
   if (!victim.alive) return;
   victim.alive = false;
-  for (const idx of victim.trailCells) world.trail[idx] = 0;
+  for (const idx of victim.trailCells) {
+    world.trail[idx] = 0;
+    world.trailOrder[idx] = 0;
+  }
   clearOwnedCells(victim);
   if (killer && killer !== victim) killer.kills++;
 }

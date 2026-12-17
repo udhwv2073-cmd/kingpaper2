@@ -3,13 +3,89 @@
  * @description نظام الجلود (Skins) - شراء، تجهيز، معاينة، عملة
  */
 
-import skinsData from '../data/skins.json';
+// Load skins data via fetch (served from public/data/skins.json)
+let skinsData = null;
+
+/** Promise for data loading */
+let skinsDataPromise = null;
+
+/** Fallback skins data for file:// protocol or fetch failures */
+const FALLBACK_SKINS_DATA = {
+  version: 1,
+  currency: "coins",
+  startingCoins: 500,
+  categories: ["body", "pattern", "eyes", "trail", "death"],
+  skins: [
+    { id: "body_default", category: "body", name: "افتراضي", nameEn: "Default", description: "المظهر الأساسي", price: 0, unlocked: true, data: { color: "#3B82F6", glow: false } },
+    { id: "body_red", category: "body", name: "أحمر ناري", nameEn: "Fire Red", description: "لون أحمر قوي", price: 100, unlocked: false, data: { color: "#EF4444", glow: false } },
+    { id: "body_green", category: "body", name: "أخضر طبيعي", nameEn: "Nature Green", description: "أخضر هادئ", price: 100, unlocked: false, data: { color: "#22C55E", glow: false } },
+    { id: "body_gold", category: "body", name: "ذهبي ملكي", nameEn: "Royal Gold", description: "ذهبي لامع مع توهج", price: 500, unlocked: false, data: { color: "#F59E0B", glow: true, glowColor: "#FBBF24" } },
+    { id: "body_purple", category: "body", name: "بنفسجي غامض", nameEn: "Mystic Purple", description: "بنفسجي مع توهج سحري", price: 500, unlocked: false, data: { color: "#8B5CF6", glow: true, glowColor: "#A78BFA" } },
+    { id: "body_pink", category: "body", name: "وردي وردي", nameEn: "Hot Pink", description: "وردي زاهي مع توهج", price: 500, unlocked: false, data: { color: "#EC4899", glow: true, glowColor: "#F472B6" } },
+    { id: "body_cyan", category: "body", name: "سيان تقني", nameEn: "Tech Cyan", description: "سيان مستقبلي", price: 500, unlocked: false, data: { color: "#06B6D4", glow: true, glowColor: "#22D3EE" } },
+    { id: "body_orange", category: "body", name: "برتقالي شروق", nameEn: "Sunrise Orange", description: "برتقالي دافئ", price: 300, unlocked: false, data: { color: "#F97316", glow: false } },
+    { id: "body_rainbow", category: "body", name: "قوس قزح", nameEn: "Rainbow", description: "يتغير لونه باستمرار - أسطوري", price: 2000, unlocked: false, legendary: true, data: { color: "#3B82F6", rainbow: true, glow: true } },
+    { id: "pattern_none", category: "pattern", name: "بدون نمط", nameEn: "No Pattern", description: "لون صافي", price: 0, unlocked: true, data: { type: "none" } },
+    { id: "pattern_stripes", category: "pattern", name: "خطوط", nameEn: "Stripes", description: "خطوط مائلة على الجسم", price: 150, unlocked: false, data: { type: "stripes", color: "#ffffff33", angle: 0.7853981633974483, spacing: 6, width: 2 } },
+    { id: "pattern_dots", category: "pattern", name: "نقاط", nameEn: "Polka Dots", description: "نقاط منتظمة", price: 150, unlocked: false, data: { type: "dots", color: "#ffffff44", spacing: 8, radius: 2 } },
+    { id: "pattern_hex", category: "pattern", name: "سداسي", nameEn: "Hexagon", description: "نمط خلايا نحل", price: 250, unlocked: false, data: { type: "hex", color: "#ffffff33", size: 6 } },
+    { id: "pattern_pulse", category: "pattern", name: "نبض", nameEn: "Pulse", description: "تأثير نبض متحرك", price: 400, unlocked: false, data: { type: "pulse", color: "#ffffff55", speed: 3 } },
+    { id: "eyes_default", category: "eyes", name: "عادية", nameEn: "Normal", description: "عينين بسيطتين", price: 0, unlocked: true, data: { type: "default", color: "#fff", size: 0.25 } },
+    { id: "eyes_angry", category: "eyes", name: "غاضبة", nameEn: "Angry", description: "عينين غاضبتين", price: 100, unlocked: false, data: { type: "angry", color: "#fff", browColor: "#000", size: 0.25 } },
+    { id: "eyes_happy", category: "eyes", name: "سعيدة", nameEn: "Happy", description: "عينين مغلقتين بفرح", price: 100, unlocked: false, data: { type: "happy", color: "#fff", size: 0.25 } },
+    { id: "eyes_cool", category: "eyes", name: "نظارة شمس", nameEn: "Cool Shades", description: "نظارة سوداء أنيقة", price: 300, unlocked: false, data: { type: "shades", frameColor: "#111", lensColor: "#0008", size: 0.35 } },
+    { id: "eyes_heart", category: "eyes", name: "قلوب", nameEn: "Heart Eyes", description: "عينين على شكل قلب", price: 200, unlocked: false, data: { type: "heart", color: "#EC4899", size: 0.25 } },
+    { id: "eyes_star", category: "eyes", name: "نجوم", nameEn: "Star Eyes", description: "عينين على شكل نجمة", price: 200, unlocked: false, data: { type: "star", color: "#F59E0B", size: 0.25 } },
+    { id: "eyes_glow", category: "eyes", name: "متوهجة", nameEn: "Glowing", description: "عينين تتوهجان في الظلام", price: 400, unlocked: false, data: { type: "glow", color: "#00FFFF", glowColor: "#00FFFF", size: 0.3, pulse: true } },
+    { id: "trail_default", category: "trail", name: "افتراضي", nameEn: "Default Trail", description: "مسار عادي", price: 0, unlocked: true, data: { type: "line", width: 3, style: "solid" } },
+    { id: "trail_dashed", category: "trail", name: "متقطع", nameEn: "Dashed", description: "خط متقطع", price: 100, unlocked: false, data: { type: "line", width: 3, style: "dashed", dash: [8, 4] } },
+    { id: "trail_glow", category: "trail", name: "متوهج", nameEn: "Glow Trail", description: "مسار مع توهج", price: 300, unlocked: false, data: { type: "glow", width: 4, blur: 8, style: "solid" } },
+    { id: "trail_particles", category: "trail", name: "جسيمات", nameEn: "Particles", description: "مسار من الجسيمات", price: 500, unlocked: false, data: { type: "particles", count: 3, size: 2, life: 0.5 } },
+    { id: "trail_rainbow", category: "trail", name: "مسار قزحي", nameEn: "Rainbow Trail", description: "مسار يتغير لونه - أسطوري", price: 2000, unlocked: false, legendary: true, data: { type: "rainbow", width: 4, style: "solid" } },
+    { id: "death_default", category: "death", name: "اختفاء", nameEn: "Fade", description: "يتلاشى ببساطة", price: 0, unlocked: true, data: { type: "fade", duration: 0.5 } },
+    { id: "death_explode", category: "death", name: "انفجار", nameEn: "Explode", description: "ينفجر إلى جسيمات", price: 200, unlocked: false, data: { type: "explode", particles: 12, duration: 0.8 } },
+    { id: "death_shatter", category: "death", name: "تحطم", nameEn: "Shatter", description: "يتحطم لقطع زجاجية", price: 300, unlocked: false, data: { type: "shatter", shards: 8, duration: 1.0 } },
+    { id: "death_ghost", category: "death", name: "شبح", nameEn: "Ghost", description: "يخرج شبح صغير", price: 400, unlocked: false, data: { type: "ghost", duration: 1.2 } }
+  ],
+  bundles: [
+    { id: "bundle_starter", name: "حزمة المبتدئ", nameEn: "Starter Pack", description: "3 أشكال أساسية بسعر مخفض", price: 250, skins: ["body_red", "body_green", "body_orange"], discount: 0.3 },
+    { id: "bundle_royal", name: "حزمة ملكية", nameEn: "Royal Pack", description: "جميع الأشكال المتوهجة", price: 1200, skins: ["body_gold", "body_purple", "body_pink", "body_cyan", "eyes_glow", "trail_glow"], discount: 0.4 },
+    { id: "bundle_legendary", name: "حزمة أسطورية", nameEn: "Legendary Pack", description: "قوس قزح للجسم والمسار", price: 3000, skins: ["body_rainbow", "trail_rainbow"], discount: 0.25 }
+  ],
+  unlockConditions: {
+    "body_gold": { type: "area", value: 5000 },
+    "body_purple": { type: "kills", value: 50 },
+    "body_pink": { type: "games", value: 20 },
+    "body_cyan": { type: "time", value: 3600 },
+    "body_rainbow": { type: "win", value: 10 },
+    "eyes_cool": { type: "kills", value: 30 },
+    "eyes_glow": { type: "area", value: 10000 },
+    "trail_glow": { type: "games", value: 50 },
+    "trail_particles": { type: "kills", value: 100 },
+    "trail_rainbow": { type: "win", value: 25 },
+    "death_ghost": { type: "deaths", value: 50 }
+  }
+};
+
+async function loadSkinsData() {
+  if (skinsData) return skinsData;
+  if (!skinsDataPromise) {
+    skinsDataPromise = fetch('/data/skins.json')
+      .then(res => res.json())
+      .catch(() => {
+        console.warn('Failed to load skins.json, using fallback data');
+        return FALLBACK_SKINS_DATA;
+      });
+  }
+  skinsData = await skinsDataPromise;
+  return skinsData;
+}
 
 /** مخزن البيانات المحلي */
 const STORAGE_KEY = 'king_territory_skins';
 
 /** العملة الافتراضية */
-let coins = skinsData.startingCoins;
+let coins = 500; // default, will be overridden by loaded data
 
 /** الجلود المجهزة حالياً */
 const equipped = {
@@ -36,8 +112,28 @@ const stats = {
 /** مستمعو التغيير */
 const listeners = new Set();
 
+/** هل تم التهيئة */
+let initialized = false;
+
 /**
- * تهيئة النظام من التخزين المحلي
+ * تهيئة النظام - يجب استدعاؤها قبل الاستخدام
+ */
+export async function initSkins() {
+  if (initialized) return;
+  
+  await loadSkinsData();
+  
+  // تعيين العملة الافتراضية من البيانات
+  if (skinsData.startingCoins !== undefined) {
+    coins = skinsData.startingCoins;
+  }
+  
+  loadFromStorage();
+  initialized = true;
+}
+
+/**
+ * تهيئة من التخزين المحلي
  */
 function loadFromStorage() {
   try {
@@ -57,7 +153,9 @@ function loadFromStorage() {
   }
   
   // ضمان فتح الجلود الافتراضية
-  skinsData.skins.filter(s => s.unlocked).forEach(s => unlocked.add(s.id));
+  if (skinsData?.skins) {
+    skinsData.skins.filter(s => s.unlocked).forEach(s => unlocked.add(s.id));
+  }
 }
 
 /**
@@ -89,6 +187,7 @@ function notify() {
  * @returns {Object|null}
  */
 function getSkin(id) {
+  if (!skinsData?.skins) return null;
   return skinsData.skins.find(s => s.id === id) || null;
 }
 
@@ -98,6 +197,7 @@ function getSkin(id) {
  * @returns {Array}
  */
 function getSkinsByCategory(category) {
+  if (!skinsData?.skins) return [];
   return skinsData.skins.filter(s => s.category === category);
 }
 
@@ -157,6 +257,8 @@ function buySkin(id) {
  * @returns {boolean} نجاح
  */
 function buyBundle(bundleId) {
+  if (!skinsData?.bundles) return false;
+  
   const bundle = skinsData.bundles.find(b => b.id === bundleId);
   if (!bundle) return false;
   
@@ -208,6 +310,24 @@ function getEquipped(category) {
  * @returns {Object} بيانات للرسم
  */
 function getEquippedSkinData() {
+  // Default fallback data
+  const fallbackBody = { color: '#3B82F6', glow: false };
+  const fallbackPattern = { type: 'none' };
+  const fallbackEyes = { type: 'default', color: '#fff', size: 0.25 };
+  const fallbackTrail = { type: 'line', width: 3, style: 'solid' };
+  const fallbackDeath = { type: 'fade', duration: 0.5 };
+  
+  if (!skinsData?.skins) {
+    return {
+      body: fallbackBody,
+      pattern: fallbackPattern,
+      eyes: fallbackEyes,
+      trail: fallbackTrail,
+      death: fallbackDeath,
+      ids: { body: 'body_default', pattern: 'pattern_none', eyes: 'eyes_default', trail: 'trail_default', death: 'death_default' }
+    };
+  }
+  
   const body = getEquipped('body');
   const pattern = getEquipped('pattern');
   const eyes = getEquipped('eyes');
@@ -215,13 +335,19 @@ function getEquippedSkinData() {
   const death = getEquipped('death');
   
   return {
-    body: body.data,
-    pattern: pattern.data,
-    eyes: eyes.data,
-    trail: trail.data,
-    death: death.data,
+    body: body?.data || fallbackBody,
+    pattern: pattern?.data || fallbackPattern,
+    eyes: eyes?.data || fallbackEyes,
+    trail: trail?.data || fallbackTrail,
+    death: death?.data || fallbackDeath,
     // معرفات للمراجع
-    ids: { body: body.id, pattern: pattern.id, eyes: eyes.id, trail: trail.id, death: death.id }
+    ids: { 
+      body: body?.id || 'body_default', 
+      pattern: pattern?.id || 'pattern_none', 
+      eyes: eyes?.id || 'eyes_default', 
+      trail: trail?.id || 'trail_default', 
+      death: death?.id || 'death_default' 
+    }
   };
 }
 
@@ -279,6 +405,8 @@ function updateStats(gameStats) {
  * فحص شروط الفتح التلقائي
  */
 function checkUnlockConditions() {
+  if (!skinsData?.unlockConditions) return;
+  
   for (const [skinId, condition] of Object.entries(skinsData.unlockConditions)) {
     if (unlocked.has(skinId)) continue;
     
@@ -334,6 +462,8 @@ function subscribe(callback) {
  * @returns {Array}
  */
 function getBundles() {
+  if (!skinsData?.bundles) return [];
+  
   return skinsData.bundles.map(bundle => {
     const skins = bundle.skins.map(id => getSkin(id)).filter(Boolean);
     const totalOriginal = skins.reduce((sum, s) => sum + s.price, 0);
@@ -351,7 +481,11 @@ function getBundles() {
  * إعادة تعيين كل شيء (للاختبار)
  */
 function resetAll() {
-  coins = skinsData.startingCoins;
+  if (!skinsData?.startingCoins) {
+    coins = 500;
+  } else {
+    coins = skinsData.startingCoins;
+  }
   Object.assign(equipped, {
     body: 'body_default',
     pattern: 'pattern_none',
@@ -360,7 +494,9 @@ function resetAll() {
     death: 'death_default'
   });
   unlocked.clear();
-  skinsData.skins.filter(s => s.unlocked).forEach(s => unlocked.add(s.id));
+  if (skinsData?.skins) {
+    skinsData.skins.filter(s => s.unlocked).forEach(s => unlocked.add(s.id));
+  }
   Object.assign(stats, {
     totalArea: 0,
     totalKills: 0,
@@ -373,13 +509,11 @@ function resetAll() {
   notify();
 }
 
-// تهيئة عند التحميل
-loadFromStorage();
-
 /**
  * فئة مدير الجلود (للاستخدام كـ ES Module)
  */
 export class SkinManager {
+  static async init() { await initSkins(); }
   static getSkin(id) { return getSkin(id); }
   static getSkinsByCategory(category) { return getSkinsByCategory(category); }
   static isUnlocked(id) { return isUnlocked(id); }
@@ -399,7 +533,7 @@ export class SkinManager {
   static resetAll() { resetAll(); }
 }
 
-// دوال مساعدة للتصدير المباشر
+// دوال مساعدة للتصدير المباشر (initSkins مفصولة أعلاه)
 export {
   getSkin,
   getSkinsByCategory,
@@ -417,6 +551,5 @@ export {
   getStats,
   subscribe,
   getBundles,
-  resetAll,
-  skinsData
+  resetAll
 };

@@ -785,13 +785,13 @@ export class BotAI {
     
     this.deaths++;
     
-    // إعادة تعيين بعد التأخير
-    if (!this.respawnTimeout) {
-      this.respawnTimeout = setTimeout(() => {
-        this.respawn();
-        this.respawnTimeout = null;
-      }, AI_CONFIG.RESPAWN_DELAY);
-    }
+    // منع جدولة متعددة - إذا يوجد timeout نشط، لا تفعل شيئاً
+    if (this.respawnTimeout) return;
+    
+    this.respawnTimeout = setTimeout(() => {
+      this.respawn();
+      this.respawnTimeout = null;
+    }, AI_CONFIG.RESPAWN_DELAY);
   }
 
   /**

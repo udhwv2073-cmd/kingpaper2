@@ -14,8 +14,10 @@ export class World {
   setOwner(idx, id) {
     const prev = this.owner[idx];
     if (prev === id) return;
-    if (prev) this.players.get(prev).area--;
-    if (id) this.players.get(id).area++;
+    const prevPlayer = this.players.get(prev);
+    if (prevPlayer) prevPlayer.area--;
+    const newPlayer = this.players.get(id);
+    if (newPlayer) newPlayer.area++;
     this.owner[idx] = id;
     this.dirty.push(idx);
   }

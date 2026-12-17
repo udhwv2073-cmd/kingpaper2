@@ -4,7 +4,7 @@ import { updatePlayer, checkHeadOn, capture, onEnterCell } from './core/rules.js
 import { Player } from './core/Player.js';
 import { getInputManager, getInputDirection, isCapturePressed } from './input/Input.js';
 import { BotAIManager } from './ai/BotAI.js';
-import { SkinManager, getEquippedSkinData } from './ui/skins.js';
+import { SkinManager } from './ui/skins.js';
 import { drawPlayerBody, drawPlayerEyes, drawTrail, drawDeathEffect, drawCoinGain, updateSkinTime } from './render/skins.js';
 import { Sfx } from './audio/Sfx.js';
 
@@ -12,6 +12,9 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const hud = document.getElementById('hud');
 const gameover = document.getElementById('gameover');
+
+// Initialize skin system first
+SkinManager.init().then(startGame);
 
 let dpr = window.devicePixelRatio || 1;
 
@@ -23,77 +26,114 @@ function resizeCanvas() {
   canvas.height = h * dpr;
   canvas.style.width = w + 'px';
   canvas.style.height = h + 'px';
-  ctx.scale(dpr, dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-resizeCanvas();
+
+// Handle window resize
 window.addEventListener('resize', resizeCanvas);
 
-// Initialize Input Manager (creates touch joystick + capture button)
-const inputManager = getInputManager();
-
-// Initialize audio on first user interaction
-['click', 'keydown', 'touchstart'].forEach(evt => {
-  window.addEventListener(evt, () => Sfx.init(), { once: true, passive: true });
+// Handle visibility change to pause/resume game loop
+let isVisible = true;
+document.addEventListener('visibilitychange', () => {
+  isVisible = !document.hidden;
+  if (isVisible && state === 'playing' && backgroundMusic) {
+    backgroundMusic.resume?.();
+  } else if (!isVisible && backgroundMusic) {
+    backgroundMusic.pause?.();
+  }
 });
 
-// Start background music after init
+// Will be initialized in startGame()
+let inputManager = null;
 let backgroundMusic = null;
-function startBackgroundMusic() {
-  if (!backgroundMusic) {
-    backgroundMusic = Sfx.music();
-  }
-}
-
-// Players
-const players = new Map();
-
-// Human player - apply skin
-const humanSkin = SkinManager.getEquippedSkinData();
-const human = new Player(1, 'Player', humanSkin.body.color || '#3B82F6');
-human.x = CONFIG.MAP_W / 2;
-human.y = CONFIG.MAP_H / 2;
-human.targetAngle = Math.PI / 2;
-human.skinId = 'human'; // marker for skin
-players.set(1, human);
-
-// Bots
-const botCount = CONFIG.BOT_COUNT;
-for (let i = 0; i < botCount; i++) {
-  const angle = (i / botCount) * Math.PI * 2;
-  const p = new Player(i + 2, `Bot ${String.fromCharCode(65 + i)}`, CONFIG.COLORS[i], true);
-  p.x = CONFIG.MAP_W / 2 + Math.cos(angle) * CONFIG.SPAWN_RADIUS;
-  p.y = CONFIG.MAP_H / 2 + Math.sin(angle) * CONFIG.SPAWN_RADIUS;
-  p.targetAngle = Math.PI / 2;
-  players.set(i + 2, p);
-}
-
-// Initialize Bot AI Manager
-const botAIManager = new BotAIManager(players);
-botAIManager.init();
-
-// Game state
-let state = 'playing';
+let players = null;
+let human = null;
+let botAIManager = null;
+let state = 'loading';
 let lastTime = 0;
-let gameStartTime = performance.now();
+let gameStartTime = 0;
 let coinsEarnedThisGame = 0;
 let killsThisGame = 0;
 let areaGainedThisGame = 0;
 let initialArea = 0;
-
-// Audio tracking
 let wasOnTrail = false;
 let humanTrailStartPlayed = false;
-
-// Debug: toggle AI info display
 let showAIDebug = false;
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyI') {
-    showAIDebug = !showAIDebug;
+
+function startGame() {
+  state = 'playing';
+  lastTime = 0;
+  gameStartTime = performance.now();
+  coinsEarnedThisGame = 0;
+  killsThisGame = 0;
+  areaGainedThisGame = 0;
+  initialArea = 0;
+  wasOnTrail = false;
+  humanTrailStartPlayed = false;
+  
+  // Initialize Input Manager (creates touch joystick + capture button)
+  inputManager = getInputManager();
+
+  // Initialize audio on first user interaction
+  ['click', 'keydown', 'touchstart'].forEach(evt => {
+    window.addEventListener(evt, () => Sfx.init(), { once: true, passive: true });
+  });
+
+  // Players
+  players = new Map();
+
+  // Human player - apply skin
+  let humanSkin;
+  try {
+    humanSkin = SkinManager.getEquippedSkinData();
+  } catch (e) {
+    console.warn('SkinManager error, using defaults:', e);
+    humanSkin = { body: { color: '#3B82F6' } };
   }
-  if (e.code === 'KeyM') {
-    Sfx.setMuted(!Sfx.isMuted());
+  human = new Player(1, 'Player', humanSkin.body?.color || '#3B82F6');
+  human.x = CONFIG.MAP_W / 2;
+  human.y = CONFIG.MAP_H / 2;
+  human.targetAngle = Math.PI / 2;
+  human.skinId = 'human'; // marker for skin
+  players.set(1, human);
+
+  // Bots
+  const botCount = CONFIG.BOT_COUNT;
+  for (let i = 0; i < botCount; i++) {
+    const angle = (i / botCount) * Math.PI * 2;
+    const p = new Player(i + 2, `Bot ${String.fromCharCode(65 + i)}`, CONFIG.COLORS[i], true);
+    p.x = CONFIG.MAP_W / 2 + Math.cos(angle) * CONFIG.SPAWN_RADIUS;
+    p.y = CONFIG.MAP_H / 2 + Math.sin(angle) * CONFIG.SPAWN_RADIUS;
+    p.targetAngle = Math.PI / 2;
+    players.set(i + 2, p);
   }
-});
+
+  // Register players in world (needed for setOwner to work)
+  for (const p of players.values()) {
+    world.players.set(p.id, p);
+  }
+
+  // Initialize Bot AI Manager
+  botAIManager = new BotAIManager(players);
+  botAIManager.init();
+
+  // Initialize territory
+  initTerritory();
+
+  // Debug: toggle AI info display
+  showAIDebug = false;
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyI') {
+      showAIDebug = !showAIDebug;
+    }
+    if (e.code === 'KeyM') {
+      Sfx.setMuted(!Sfx.isMuted());
+    }
+  });
+
+  // Update HUD to show 'King Territory' instead of loading
+  hud.innerText = 'King Territory | ';
+}
 
 /**
  * معالجة الإدخال للاعب البشري
@@ -161,7 +201,7 @@ function checkCaptureRewards() {
     // 1 عملة لكل 10 خلايا مستولى عليها
     const coins = Math.floor(capturedThisFrame / 10);
     if (coins > 0) {
-      SkinManager.addCoins(coins);
+      try { SkinManager.addCoins(coins); } catch (e) { console.warn('SkinManager addCoins error:', e); }
       coinsEarnedThisGame += coins;
       Sfx.coin();
     }
@@ -175,7 +215,7 @@ function checkCaptureRewards() {
 function handleKill(killer, victim) {
   if (killer.id === human.id) {
     killsThisGame++;
-    SkinManager.addCoins(50); // 50 عملة لكل قتل
+    try { SkinManager.addCoins(50); } catch (e) { console.warn('SkinManager addCoins error:', e); }
     coinsEarnedThisGame += 50;
     Sfx.kill();
   }
@@ -197,14 +237,16 @@ function showGameOver(won) {
   const areaGained = finalArea - initialArea;
   
   // تحديث الإحصائيات
-  SkinManager.updateStats({
-    area: areaGained,
-    kills: killsThisGame,
-    games: 1,
-    wins: won ? 1 : 0,
-    time: gameTime,
-    deaths: won ? 0 : 1
-  });
+  try {
+    SkinManager.updateStats({
+      area: areaGained,
+      kills: killsThisGame,
+      games: 1,
+      wins: won ? 1 : 0,
+      time: gameTime,
+      deaths: won ? 0 : 1
+    });
+  } catch (e) { console.warn('SkinManager updateStats error:', e); }
   
   // بناء HTML للشاشة
   const rank = [...players.values()]
@@ -257,11 +299,15 @@ function restartGame() {
   wasOnTrail = false;
   humanTrailStartPlayed = false;
   
+  // Clear territory cache for redraw
+  draw.territoryCache = null;
+  
   // Reset world
   world.owner.fill(0);
   world.trail.fill(0);
   world.trailOrder.fill(0);
   world.dirty.length = 0;
+  world.players.clear();
   for (const p of players.values()) {
     p.area = 0;
     p.kills = 0;
@@ -270,6 +316,7 @@ function restartGame() {
     p.bbox = { x0: 0, y0: 0, x1: 0, y1: 0 };
     p.lastCell = -1;
     p.alive = true;
+    world.players.set(p.id, p);
   }
   
   // Reset human position
@@ -298,8 +345,14 @@ function restartGame() {
   initTerritory();
   
   // Re-apply skin (in case it changed)
-  const newSkin = SkinManager.getEquippedSkinData();
-  human.color = newSkin.body.color || '#3B82F6';
+  let newSkin;
+  try {
+    newSkin = SkinManager.getEquippedSkinData();
+  } catch (e) {
+    console.warn('SkinManager error in restart:', e);
+    newSkin = { body: { color: '#3B82F6' } };
+  }
+  human.color = newSkin.body?.color || '#3B82F6';
   
   // Restart music
   startBackgroundMusic();
@@ -309,24 +362,57 @@ function draw() {
   const w = CONFIG.MAP_W;
   const h = CONFIG.MAP_H;
   const cellSize = CONFIG.CELL_PX;
-  const skinData = SkinManager.getEquippedSkinData();
+  let skinData;
+  try {
+    skinData = SkinManager.getEquippedSkinData();
+  } catch (e) {
+    console.warn('SkinManager error in draw:', e);
+    skinData = { body: { color: '#3B82F6' }, pattern: { type: 'none' }, eyes: { type: 'default' }, trail: { type: 'line' }, death: { type: 'fade' } };
+  }
   
   // Clear
   ctx.fillStyle = '#1a1a2e';
   ctx.fillRect(0, 0, w * cellSize, h * cellSize);
   
-  // Draw owned cells
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const idx = y * w + x;
+  // Draw owned cells - optimized: only draw dirty cells + cache
+  if (!draw.territoryCache) {
+    // First frame: draw all and build cache
+    draw.territoryCache = new Map();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        const pid = world.owner[idx];
+        if (pid && pid !== 0 && players.has(pid)) {
+          const player = players.get(pid);
+          const opacity = player.id === human.id ? '80' : '60';
+          ctx.fillStyle = player.color + opacity;
+          ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+          draw.territoryCache.set(idx, pid);
+        }
+      }
+    }
+  } else {
+    // Subsequent frames: only update dirty cells
+    for (const idx of world.dirty) {
       const pid = world.owner[idx];
+      const x = idx % w;
+      const y = (idx / w) | 0;
+      const cachedPid = draw.territoryCache.get(idx);
+      
       if (pid && pid !== 0 && players.has(pid)) {
         const player = players.get(pid);
         const opacity = player.id === human.id ? '80' : '60';
         ctx.fillStyle = player.color + opacity;
         ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+        draw.territoryCache.set(idx, pid);
+      } else if (cachedPid !== undefined) {
+        // Cell was owned, now unowned - clear it
+        ctx.fillStyle = '#1a1a2e';
+        ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+        draw.territoryCache.delete(idx);
       }
     }
+    world.dirty.length = 0;
   }
   
   // Draw trails
@@ -422,7 +508,9 @@ function draw() {
       hudText += `${p.name}: ${world.percent(p).toFixed(1)}%  `;
     }
   }
-  hudText += `| 💰 ${SkinManager.getCoins()}`;
+  let coins = 0;
+  try { coins = SkinManager.getCoins(); } catch (e) { coins = 0; }
+  hudText += `| 💰 ${coins}`;
   hud.innerText = hudText;
 }
 
@@ -432,6 +520,12 @@ function gameLoop(now) {
   
   // Update skin animation time
   updateSkinTime(dt);
+  
+  // Pause game when tab is hidden (performance & audio)
+  if (!isVisible && state === 'playing') {
+    requestAnimationFrame(gameLoop);
+    return;
+  }
   
   if (state === 'playing') {
     handleInput();
